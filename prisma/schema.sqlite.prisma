@@ -1,0 +1,165 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String            @id
+  email       String            @unique
+  name        String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  workspaces  Workspace[]       @relation("WorkspaceOwner")
+  memberships WorkspaceMember[]
+}
+
+model Workspace {
+  id        String            @id @default(cuid())
+  name      String
+  ownerId   String
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  owner     User              @relation("WorkspaceOwner", fields: [ownerId], references: [id])
+  members   WorkspaceMember[]
+  projects  Project[]
+  settings  Setting[]
+}
+
+model WorkspaceMember {
+  id          String   @id @default(cuid())
+  workspaceId String
+  userId      String
+  role        String   @default("MEMBER")
+  createdAt   DateTime @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+}
+
+model Setting {
+  id        String   @id @default(cuid())
+  key         String
+  workspaceId String?
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  value     String
+  updatedAt DateTime @updatedAt
+
+  @@unique([workspaceId, key])
+}
+
+model Project {
+  id           String   @id @default(cuid())
+  name         String
+  description  String?
+  workspaceId  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  documents    Document[]
+  requirements Requirement[]
+  scenarios    Scenario[]
+  testCases    TestCase[]
+  analyses     Analysis[]
+  workspace    Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+}
+
+model Document {
+  id         String   @id @default(cuid())
+  projectId  String
+  fileName   String
+  mimeType   String
+  sizeBytes  Int
+  storedPath String
+  rawText    String
+  createdAt  DateTime @default(now())
+
+  project      Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  requirements Requirement[]
+}
+
+model Requirement {
+  id          String  @id @default(cuid())
+  projectId   String
+  documentId  String?
+  refCode     String
+  title       String
+  description String
+  category    String
+  priority    String
+  source      String?
+  clarityScore Int?
+  clarityNotes String?
+  createdAt   DateTime @default(now())
+
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  document  Document? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  scenarios Scenario[]
+  testCases TestCase[]
+  risks     RiskItem[]
+}
+
+model Scenario {
+  id            String @id @default(cuid())
+  projectId     String
+  requirementId String
+  title         String
+  description   String
+  type          String
+  priority      String
+  createdAt     DateTime @default(now())
+
+  project     Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  requirement Requirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  testCases   TestCase[]
+}
+
+model TestCase {
+  id            String @id @default(cuid())
+  projectId     String
+  requirementId String
+  scenarioId    String?
+  refCode       String
+  title         String
+  objective     String
+  preconditions String
+  stepsJson     String
+  expected      String
+  priority      String
+  type          String
+  reviewScore   Int?
+  reviewNotes   String?
+  createdAt     DateTime @default(now())
+
+  project     Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  requirement Requirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  scenario    Scenario?   @relation(fields: [scenarioId], references: [id], onDelete: SetNull)
+}
+
+model RiskItem {
+  id            String @id @default(cuid())
+  requirementId String
+  category      String
+  severity      String
+  likelihood    String
+  description   String
+  mitigation    String
+  createdAt     DateTime @default(now())
+
+  requirement Requirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+}
+
+model Analysis {
+  id        String   @id @default(cuid())
+  projectId String
+  kind      String
+  payload   String
+  createdAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
