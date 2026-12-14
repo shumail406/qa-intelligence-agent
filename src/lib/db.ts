@@ -10,12 +10,14 @@ export const prisma =
 
 if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma;
 
-export type WorkspaceRole = 'OWNER' | 'ADMIN' | 'MEMBER' | 'PLATFORM_ADMIN';
+export type WorkspaceRole = 'OWNER' | 'ADMIN' | 'MEMBER';
+export type PlatformRole = 'USER' | 'PLATFORM_ADMIN';
 
 export type WorkspaceContext = {
   workspaceId: string;
   userId: string;
   role: WorkspaceRole;
+  platformRole: PlatformRole;
 };
 
 export class WorkspaceAuthorizationError extends Error {
