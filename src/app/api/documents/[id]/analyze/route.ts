@@ -1,0 +1,50 @@
+import { NextResponse } from 'next/server';
+import { prisma } from '@/lib/db';
+import { analyzeRequirements } from '@/lib/ai/modules/requirement-analyzer';
+
+export const dynamic = 'force-dynamic';
+export const maxDuration = 300;
+
+export async function POST(_req: Request, { params }: { params: { id: string } }) {
+  const doc = await prisma.document.findUnique({ where: { id: params.id } });
+  if (!doc) return NextResponse.json({ error: 'Document not found' }, { status: 404 });
+  if (doc.rawText.trim().length < 40) {
+    return NextResponse.json(
+      { error: 'Document text is too short to analyze (need ≥ 40 characters).' },
+      { status: 400 },
+    );
+  }
+
+  try {
+    const result = await analyzeRequirements(doc.rawText);
+    // Clear previous requirements derived from this document to avoid duplicates
+    await prisma.requirement.deleteMany({ where: { documentId: doc.id } });
+    const existingCount = await prisma.requirement.count({ where: { projectId: doc.projectId } });
+    const created = await prisma.$transaction(
+      result.requirements.map((r, i) =>
+        prisma.requirement.create({
+          data: {
+            projectId: doc.projectId,
+            documentId: doc.id,
+            refCode: r.refCode || `REQ-${String(existingCount + i + 1).padStart(3, '0')}`,
+            title: r.title,
+            description: r.description,
+            category: r.category,
+            priority: r.priority,
+            source: r.source,
+          },
+        }),
+      ),
+    );
+    return NextResponse.json({
+      summary: result.summary,
+      created: created.length,
+      requirements: created.map((r) => ({ id: r.id, refCode: r.refCode, title: r.title })),
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : String(err) },
+      { status: 500 },
+    );
+  }
+}

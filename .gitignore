@@ -1,0 +1,26 @@
+node_modules
+.next
+out
+.env
+*.db
+*.db-journal
+prisma/dev.db
+uploads
+dist
+.DS_Store
+playwright-report
+test-results
+
+# Environment secrets
+.env*
+!.env.example
+
+# Local data and generated files
+uploads/
+*.db
+*.db-journal
+node_modules/
+.next/
+.vercel/
+playwright-report/
+test-results/
