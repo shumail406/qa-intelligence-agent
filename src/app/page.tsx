@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { prisma } from '@/lib/db';
+import { getSession } from '@/lib/auth/session';
 
 export const dynamic = 'force-dynamic';
 
@@ -71,8 +72,19 @@ async function getDashboardData() {
   };
 }
 
+function firstName(name: string): string {
+  const first = name.trim().split(/\s+/)[0] ?? '';
+  return first || name.trim();
+}
+
 export default async function Home() {
-  const { counts, coverage, recentProjects } = await getDashboardData();
+  const [{ counts, coverage, recentProjects }, session] = await Promise.all([
+    getDashboardData(),
+    getSession(),
+  ]);
+  const greeting = session?.name
+    ? `Welcome back, ${firstName(session.name)}.`
+    : 'Welcome back.';
 
   const tiles: Array<{
     label: string;
@@ -143,7 +155,7 @@ export default async function Home() {
               QA Intelligence · local-first
             </div>
             <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">
-              Welcome back.
+              {greeting}
             </h1>
             <p className="text-sm text-muted-foreground md:text-base">
               Upload specs, extract requirements, generate test cases and track risk —
