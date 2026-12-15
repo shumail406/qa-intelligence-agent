@@ -29,9 +29,17 @@ _Last updated: 2026-12-15 — maintained per handover rule 13._
 - `WorkspaceRole` and `PlatformRole` split in `src/lib/db.ts`; `WorkspaceContext` now carries both.
 - Vitest green (26/26), typecheck clean.
 
-## Phase 2b — Supabase Auth scaffolding — pending
+## Phase 2b — Supabase Auth scaffolding — ✅ Done
 
-Install `@supabase/supabase-js` + `@supabase/ssr`, add server/browser client factories, implement `/api/auth/sync` (mirror `auth.uid()` into local `User`, create private workspace, assign OWNER on first sign-in), add `requireSession` / `requireWorkspace` helpers. No env wiring yet — Supabase keys arrive in Phase 2c.
+- Installed `@supabase/supabase-js@^2.120.0` and `@supabase/ssr@^0.12.7`.
+- `.env.example` renamed Supabase placeholders to `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` (browser-reachable) plus server-only `SUPABASE_SERVICE_ROLE_KEY`.
+- `src/lib/auth/supabase-server.ts` — `createSupabaseServerClient` (cookie-bound, Next.js 14 `getAll`/`setAll` pattern) and `createSupabaseServiceRoleClient` (bypasses RLS, server-only). Both read env lazily and throw `SupabaseConfigError` with a 503 mapping if misconfigured.
+- `src/lib/auth/supabase-browser.ts` — `'use client'` factory for the browser client.
+- `src/lib/auth/session.ts` — `AuthenticationError(401)`, `getSession()` (nullable), `requireSession()` (throws).
+- `src/lib/auth/workspace.ts` — `requireWorkspace(workspaceId?)`: explicit workspace resolves by membership; omitted workspace picks the user's single membership or throws 400 on ambiguity; `PLATFORM_ADMIN` bypasses membership (role defaults to `MEMBER`).
+- `src/lib/auth/route-helpers.ts` — `authErrorResponse` translates `AuthenticationError → 401`, `WorkspaceAuthorizationError → 403/400`, `SupabaseConfigError → 503`, unknown → 500. All bodies carry generic messages (no existence disclosure).
+- `src/app/api/auth/sync/route.ts` — `POST` mirrors Supabase user into local `User`, creates a private workspace + OWNER membership on first call. Idempotent.
+- Tests: 17 new cases across `session.test.ts`, `workspace.test.ts`, `route-helpers.test.ts`. Vitest 43/43 green.
 
 ## Phase 2c — Supabase env wiring — pending
 
