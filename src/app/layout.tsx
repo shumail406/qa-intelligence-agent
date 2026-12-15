@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
-import { Sidebar } from '@/components/layout/sidebar';
-import { Topbar } from '@/components/layout/topbar';
+import { AppChrome } from '@/components/layout/app-chrome';
 
 export const metadata: Metadata = {
   title: 'QA Intelligence',
@@ -24,13 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="min-h-screen bg-background text-foreground antialiased">
-        <div className="flex min-h-screen">
-          <Sidebar />
-          <div className="flex min-w-0 flex-1 flex-col">
-            <Topbar />
-            <main className="flex-1 overflow-x-hidden p-6">{children}</main>
-          </div>
-        </div>
+        <AppChrome>{children}</AppChrome>
       </body>
     </html>
   );

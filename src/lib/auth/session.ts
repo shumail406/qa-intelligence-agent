@@ -11,6 +11,7 @@ export class AuthenticationError extends Error {
 export type Session = {
   userId: string;
   email: string;
+  name?: string | null;
 };
 
 /**
@@ -23,7 +24,15 @@ export async function getSession(): Promise<Session | null> {
   if (error || !data.user?.id || !data.user.email) {
     return null;
   }
-  return { userId: data.user.id, email: data.user.email };
+  const metadataName =
+    typeof data.user.user_metadata?.name === 'string'
+      ? data.user.user_metadata.name.trim() || null
+      : null;
+  return {
+    userId: data.user.id,
+    email: data.user.email,
+    name: metadataName,
+  };
 }
 
 /**

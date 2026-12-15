@@ -44,7 +44,37 @@ describe('session helpers', () => {
       error: null,
     });
     const session = await getSession();
-    expect(session).toEqual({ userId: 'u_1', email: 'dev@local' });
+    expect(session).toEqual({ userId: 'u_1', email: 'dev@local', name: null });
+  });
+
+  it('getSession lifts user_metadata.name into session.name', async () => {
+    mocks.getUser.mockResolvedValue({
+      data: {
+        user: {
+          id: 'u_1',
+          email: 'dev@local',
+          user_metadata: { name: '  Shumail  ' },
+        },
+      },
+      error: null,
+    });
+    const session = await getSession();
+    expect(session?.name).toBe('Shumail');
+  });
+
+  it('getSession falls back to null when user_metadata.name is blank', async () => {
+    mocks.getUser.mockResolvedValue({
+      data: {
+        user: {
+          id: 'u_1',
+          email: 'dev@local',
+          user_metadata: { name: '   ' },
+        },
+      },
+      error: null,
+    });
+    const session = await getSession();
+    expect(session?.name).toBeNull();
   });
 
   it('getSession returns null when Supabase reports an error', async () => {
