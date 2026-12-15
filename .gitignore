@@ -5,6 +5,7 @@ out
 *.db
 *.db-journal
 prisma/dev.db
+prisma/dev.db.*
 uploads
 dist
 .DS_Store

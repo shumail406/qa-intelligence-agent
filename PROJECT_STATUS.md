@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-15 — maintained per handover rule 13._
 
-## Phase 1 — Architecture and Database Preparation (in progress)
+## Phase 1 — Architecture and Database Preparation — ✅ Done (PR [#1](https://github.com/shumail406/qa-intelligence-agent/pull/1))
 
 ### Completed in Phase 1
 
@@ -18,9 +18,28 @@ _Last updated: 2026-12-15 — maintained per handover rule 13._
 - Phase 2+ plan documents written: `docs/MIGRATION_PLAN.md`, `docs/ROUTE_STRUCTURE.md`, `docs/API_SECURITY_AUDIT.md`.
 - Vitest suite green. New test file `tests/unit/provider-settings.test.ts` covers the four-level fallback chain for both read and write paths.
 
+## Phase 2a — SQLite schema roll-out + legacy seed — ✅ Done
+
+- Added `User.role String @default("USER")` to both schemas; kept in sync (`schemas:diff` passes).
+- Installed `tsx` devDep, added `"prisma": { "seed": "tsx prisma/seed.ts" }` and `db:seed` script.
+- Wrote `prisma/seed.ts` — idempotent: upserts dev user `dev_local_user`, finds-or-creates "Legacy workspace", upserts owner membership, attaches every `workspaceId = NULL` project to the Legacy workspace. Fails loud if any project remains unassigned.
+- Snapshotted `prisma/dev.db` to `prisma/dev.db.pre-phase2` before push (ignored by git).
+- `npm run db:push:sqlite` — 23 ms, additive only, schema in sync.
+- `npm run db:seed` — 1 user, 1 workspace, 1 owner member, **3 / 3 projects attached, 0 unassigned**. Pre-existing counts preserved exactly: 6 docs, 15 reqs, 13 scenarios, 10 tests, 10 risks, 3 analyses, 2 settings.
+- `WorkspaceRole` and `PlatformRole` split in `src/lib/db.ts`; `WorkspaceContext` now carries both.
+- Vitest green (26/26), typecheck clean.
+
+## Phase 2b — Supabase Auth scaffolding — pending
+
+Install `@supabase/supabase-js` + `@supabase/ssr`, add server/browser client factories, implement `/api/auth/sync` (mirror `auth.uid()` into local `User`, create private workspace, assign OWNER on first sign-in), add `requireSession` / `requireWorkspace` helpers. No env wiring yet — Supabase keys arrive in Phase 2c.
+
+## Phase 2c — Supabase env wiring — pending
+
+Plug in real Supabase project URL and keys, exercise sign-up and sign-in end to end, run Playwright against the authenticated app.
+
 ### Pending
 
-- **Phase 2 — Supabase Auth integration.** Install `@supabase/supabase-js` + `@supabase/ssr`, wire sign-in / sign-up / sign-out, mirror `auth.users` into local `User` rows, seed a "Legacy workspace" that owns the 3 existing projects, add Platform Admin role, build invite-only onboarding.
+- **Phase 2b/2c — Supabase Auth integration.** Install `@supabase/supabase-js` + `@supabase/ssr`, wire sign-in / sign-up / sign-out, mirror `auth.users` into local `User` rows, seed a "Legacy workspace" that owns the 3 existing projects, add Platform Admin role, build invite-only onboarding.
 - **Phase 3 — API security pass.** All 21 route handlers listed in `docs/API_SECURITY_AUDIT.md` get an auth guard + workspace-ownership check. Documents must also stop leaking `storedPath` and raw text to anyone with the ID.
 - **Phase 4 — Route-group restructuring.** Move pages into `(public)` and `(authenticated)/[workspaceSlug]/…` per `docs/ROUTE_STRUCTURE.md`.
 - **Phase 5 — Secure upload storage.** Replace on-disk `uploads/` with Supabase Storage + signed URLs, bucket-per-workspace policy.
