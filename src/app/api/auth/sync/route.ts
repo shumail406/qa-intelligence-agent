@@ -20,8 +20,15 @@ export async function POST() {
 
     const user = await prisma.user.upsert({
       where: { id: session.userId },
-      update: { email: session.email },
-      create: { id: session.userId, email: session.email },
+      update: {
+        email: session.email,
+        ...(session.name ? { name: session.name } : {}),
+      },
+      create: {
+        id: session.userId,
+        email: session.email,
+        name: session.name ?? null,
+      },
     });
 
     const existing = await prisma.workspaceMember.findFirst({
