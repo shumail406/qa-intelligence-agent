@@ -341,20 +341,18 @@ export default async function Home() {
       {/* Why local banner */}
       <section>
         <Card className="border-indigo-100 bg-gradient-to-r from-indigo-50/60 via-background to-emerald-50/40 dark:border-indigo-500/20 dark:from-indigo-500/5 dark:to-emerald-500/5">
-          <CardContent className="grid gap-4 p-6 md:grid-cols-4">
-            <div className="md:col-span-1">
-              <div
-                className={`inline-flex rounded-lg p-2 ${accentChip('violet')} mb-2`}
-              >
+          <CardContent className="flex flex-wrap items-center gap-x-6 gap-y-3 p-5">
+            <div className="flex items-center gap-3">
+              <div className={`inline-flex rounded-lg p-2 ${accentChip('violet')}`}>
                 <Sparkles className="h-4 w-4" />
               </div>
               <h3 className="font-semibold">Why local?</h3>
-              <p className="text-xs text-muted-foreground">
-                Your specs and artifacts never leave this machine.
-              </p>
             </div>
-            <ValueProp title="No paid APIs" desc="No cloud AI calls, no usage billing." />
+            <span className="hidden h-6 w-px bg-border/70 md:block" aria-hidden />
+            <ValueProp title="No paid APIs" desc="No cloud calls, no billing." />
+            <span className="hidden h-6 w-px bg-border/70 lg:block" aria-hidden />
             <ValueProp title="Data stays home" desc="Docs on disk, records in SQLite." />
+            <span className="hidden h-6 w-px bg-border/70 lg:block" aria-hidden />
             <ValueProp title="Any model" desc="Switch Ollama models any time." />
           </CardContent>
         </Card>
@@ -365,9 +363,9 @@ export default async function Home() {
 
 function ValueProp({ title, desc }: { title: string; desc: string }) {
   return (
-    <div className="space-y-0.5">
-      <div className="text-sm font-medium">{title}</div>
-      <div className="text-xs text-muted-foreground">{desc}</div>
+    <div className="flex items-baseline gap-1.5 whitespace-nowrap">
+      <span className="text-sm font-medium">{title}</span>
+      <span className="text-xs text-muted-foreground">— {desc}</span>
     </div>
   );
 }

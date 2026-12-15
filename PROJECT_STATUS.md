@@ -29,13 +29,36 @@ _Last updated: 2026-12-15 — maintained per handover rule 13._
 - `WorkspaceRole` and `PlatformRole` split in `src/lib/db.ts`; `WorkspaceContext` now carries both.
 - Vitest green (26/26), typecheck clean.
 
-## Phase 2b — Supabase Auth scaffolding — pending
+## Phase 2b — Supabase Auth scaffolding — ✅ Done
 
-Install `@supabase/supabase-js` + `@supabase/ssr`, add server/browser client factories, implement `/api/auth/sync` (mirror `auth.uid()` into local `User`, create private workspace, assign OWNER on first sign-in), add `requireSession` / `requireWorkspace` helpers. No env wiring yet — Supabase keys arrive in Phase 2c.
+- Installed `@supabase/supabase-js@^2.120.0` and `@supabase/ssr@^0.12.7`.
+- `.env.example` renamed Supabase placeholders to `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` (browser-reachable) plus server-only `SUPABASE_SERVICE_ROLE_KEY`.
+- `src/lib/auth/supabase-server.ts` — `createSupabaseServerClient` (cookie-bound, Next.js 14 `getAll`/`setAll` pattern) and `createSupabaseServiceRoleClient` (bypasses RLS, server-only). Both read env lazily and throw `SupabaseConfigError` with a 503 mapping if misconfigured.
+- `src/lib/auth/supabase-browser.ts` — `'use client'` factory for the browser client.
+- `src/lib/auth/session.ts` — `AuthenticationError(401)`, `getSession()` (nullable), `requireSession()` (throws).
+- `src/lib/auth/workspace.ts` — `requireWorkspace(workspaceId?)`: explicit workspace resolves by membership; omitted workspace picks the user's single membership or throws 400 on ambiguity; `PLATFORM_ADMIN` bypasses membership (role defaults to `MEMBER`).
+- `src/lib/auth/route-helpers.ts` — `authErrorResponse` translates `AuthenticationError → 401`, `WorkspaceAuthorizationError → 403/400`, `SupabaseConfigError → 503`, unknown → 500. All bodies carry generic messages (no existence disclosure).
+- `src/app/api/auth/sync/route.ts` — `POST` mirrors Supabase user into local `User`, creates a private workspace + OWNER membership on first call. Idempotent.
+- Tests: 17 new cases across `session.test.ts`, `workspace.test.ts`, `route-helpers.test.ts`. Vitest 43/43 green.
 
-## Phase 2c — Supabase env wiring — pending
+## Phase 2c — Supabase env wiring + invitation plumbing — partial
 
-Plug in real Supabase project URL and keys, exercise sign-up and sign-in end to end, run Playwright against the authenticated app.
+### Backend (code-only, done)
+
+- `Invitation` model on both Prisma schemas: unique `token`, `(workspaceId, status)` and `(email, status)` indexes, `expiresAt` + `acceptedAt`, cascade from `Workspace` and `User`.
+- `src/lib/auth/invitations.ts` — `generateInvitationToken` (nanoid, 32 URL-safe chars), `invitationExpiry` (7 days), `isExpired` (boundary-inclusive).
+- `POST/GET /api/invitations` — OWNER/ADMIN or PLATFORM_ADMIN only. Zod-validated body; email lower-cased before insert; GET hides `token` from list payloads so it can only appear once in the create response.
+- `POST /api/invitations/accept` — requires Supabase session, verifies invitation is PENDING, not expired, matches the session email, then marks ACCEPTED in a single transaction alongside a `WorkspaceMember` upsert.
+- Tests: 21 new cases across `invitations-helper`, `invitations-route`, `invitations-accept-route`. Suite now 64/64 green.
+
+### Still pending
+
+- Supabase project (Shumail's own account) + `.env` wiring.
+- `db push` to add `Invitation` table to SQLite dev — gated on sign-off like Phase 2a.
+- Seed update: create a first OWNER-role invitation for the signed-in user's email so bootstrap works offline.
+- `/sign-in`, `/sign-in/callback`, `/accept-invite/[token]` pages (email + password, per chosen sign-in method).
+- Client-side sign-in → `/api/auth/sync` wiring.
+- Playwright: sign-in → sync → see legacy projects.
 
 ### Pending
 
