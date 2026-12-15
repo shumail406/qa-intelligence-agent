@@ -16,7 +16,10 @@ export function authErrorResponse(err: unknown): NextResponse {
     );
   }
   if (err instanceof WorkspaceAuthorizationError) {
-    const msg = err.status === 400 ? err.message : 'forbidden';
+    let msg: string;
+    if (err.status === 400) msg = err.message;
+    else if (err.status === 404) msg = 'not found';
+    else msg = 'forbidden';
     return NextResponse.json({ error: msg }, { status: err.status });
   }
   if (err instanceof SupabaseConfigError) {

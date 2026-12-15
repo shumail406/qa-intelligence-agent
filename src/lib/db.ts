@@ -42,17 +42,15 @@ export function workspaceScope<T extends Record<string, unknown>>(
 
 /**
  * Assert that a row loaded directly by id belongs to the active workspace.
- * Throws WorkspaceAuthorizationError(403) when the row is missing or foreign;
- * the caller decides whether to surface it as 404 instead.
+ * Both "row not present" and "row owned by another workspace" surface as
+ * the same 404 "not found" so the caller cannot be used to enumerate ids
+ * across workspaces.
  */
 export function assertWorkspaceOwns(
   row: { workspaceId?: string | null } | null | undefined,
   ctx: WorkspaceContext,
 ): void {
-  if (!row) {
-    throw new WorkspaceAuthorizationError('resource not found', 404);
-  }
-  if (row.workspaceId !== ctx.workspaceId) {
-    throw new WorkspaceAuthorizationError();
+  if (!row || row.workspaceId !== ctx.workspaceId) {
+    throw new WorkspaceAuthorizationError('not found', 404);
   }
 }
