@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { prisma, WorkspaceAuthorizationError } from '@/lib/db';
-import { requireWorkspace } from '@/lib/auth/workspace';
+import { prisma } from '@/lib/db';
+import { requireWorkspace, assertWorkspaceAdmin } from '@/lib/auth/workspace';
 import { authErrorResponse } from '@/lib/auth/route-helpers';
 import {
   generateInvitationToken,
@@ -16,15 +16,6 @@ const createSchema = z.object({
   workspaceId: z.string().min(1).optional(),
 });
 
-function assertCanManageInvites(ctx: {
-  role: string;
-  platformRole: string;
-}): void {
-  if (ctx.platformRole === 'PLATFORM_ADMIN') return;
-  if (ctx.role === 'OWNER' || ctx.role === 'ADMIN') return;
-  throw new WorkspaceAuthorizationError();
-}
-
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => null);
@@ -36,7 +27,7 @@ export async function POST(req: NextRequest) {
       );
     }
     const ctx = await requireWorkspace(parsed.data.workspaceId);
-    assertCanManageInvites(ctx);
+    assertWorkspaceAdmin(ctx);
 
     const invitation = await prisma.invitation.create({
       data: {
@@ -84,7 +75,7 @@ export async function GET(req: NextRequest) {
       );
     }
     const ctx = await requireWorkspace(parsed.data.workspaceId);
-    assertCanManageInvites(ctx);
+    assertWorkspaceAdmin(ctx);
 
     const where = parsed.data.status
       ? { workspaceId: ctx.workspaceId, status: parsed.data.status }

@@ -1,19 +1,36 @@
 import { NextResponse } from 'next/server';
-import { getProvider, setActiveModel, setActiveBaseUrl, getActiveModel, getActiveBaseUrl } from '@/lib/ai/provider';
 import { z } from 'zod';
+import {
+  getProvider,
+  setActiveModel,
+  setActiveBaseUrl,
+  getActiveModel,
+  getActiveBaseUrl,
+} from '@/lib/ai/provider';
+import { requireWorkspace, assertWorkspaceAdmin } from '@/lib/auth/workspace';
+import { authErrorResponse } from '@/lib/auth/route-helpers';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
-    const provider = await getProvider();
+    const ctx = await requireWorkspace();
+    const provider = await getProvider(ctx.workspaceId);
     const [models, current, baseUrl] = await Promise.all([
       provider.listModels(),
-      getActiveModel(),
-      getActiveBaseUrl(),
+      getActiveModel(ctx.workspaceId),
+      getActiveBaseUrl(ctx.workspaceId),
     ]);
     return NextResponse.json({ models, current, baseUrl });
   } catch (err) {
+    if (
+      err &&
+      typeof err === 'object' &&
+      'status' in err &&
+      typeof (err as { status: unknown }).status === 'number'
+    ) {
+      return authErrorResponse(err);
+    }
     return NextResponse.json(
       { models: [], error: err instanceof Error ? err.message : String(err) },
       { status: 200 },
@@ -27,10 +44,23 @@ const bodySchema = z.object({
 });
 
 export async function POST(req: Request) {
-  const parsed = bodySchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.message }, { status: 400 });
-  if (parsed.data.model) await setActiveModel(parsed.data.model);
-  if (parsed.data.baseUrl) await setActiveBaseUrl(parsed.data.baseUrl);
-  const [current, baseUrl] = await Promise.all([getActiveModel(), getActiveBaseUrl()]);
-  return NextResponse.json({ ok: true, current, baseUrl });
+  try {
+    const ctx = await requireWorkspace();
+    assertWorkspaceAdmin(ctx);
+
+    const parsed = bodySchema.safeParse(await req.json().catch(() => ({})));
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.message }, { status: 400 });
+    }
+    if (parsed.data.model) await setActiveModel(parsed.data.model, ctx.workspaceId);
+    if (parsed.data.baseUrl)
+      await setActiveBaseUrl(parsed.data.baseUrl, ctx.workspaceId);
+    const [current, baseUrl] = await Promise.all([
+      getActiveModel(ctx.workspaceId),
+      getActiveBaseUrl(ctx.workspaceId),
+    ]);
+    return NextResponse.json({ ok: true, current, baseUrl });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }
