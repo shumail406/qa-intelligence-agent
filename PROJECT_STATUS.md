@@ -51,14 +51,20 @@ _Last updated: 2026-12-15 — maintained per handover rule 13._
 - `POST /api/invitations/accept` — requires Supabase session, verifies invitation is PENDING, not expired, matches the session email, then marks ACCEPTED in a single transaction alongside a `WorkspaceMember` upsert.
 - Tests: 21 new cases across `invitations-helper`, `invitations-route`, `invitations-accept-route`. Suite now 64/64 green.
 
+### Frontend + env (done this session)
+
+- `.env` wired with Supabase project `qa-intelligence-agent` (ref `kujwgzshtrhwpqlgrfbw`, eu-west-1). File is gitignored twice (`.env` and `.env*`) and untracked.
+- `db push` applied to SQLite dev with pre-push snapshot `prisma/dev.db.pre-phase2c`. Invitation table + 2 indexes + 2 cascade FKs created. Every existing row count preserved (1 user, 1 workspace, 1 member, 3 projects, 5 docs, 15 reqs, 13 scenarios, 10 tests, 10 risks, 3 analyses, 2 settings). `Invitation` starts at 0.
+- `middleware.ts` — Supabase session refresh via `@supabase/ssr` + auth gate. Public prefixes: `/sign-in`, `/accept-invite`, `/api/auth`, `/_next`. Unauthenticated requests redirect to `/sign-in?next=…`. No-ops entirely when Supabase env is unset, so CI stays green.
+- `src/app/(auth)/sign-in/page.tsx` — email + password form (shadcn `Card`/`Input`/`Button`/`Label`), sign-in + sign-up toggle. On success calls `/api/auth/sync` then `router.replace(next)`.
+- `src/components/layout/app-chrome.tsx` — client wrapper that hides Sidebar + Topbar on `/sign-in` and `/accept-invite`. Root layout now defers to it.
+- Smoke-tested in the built-in browser pane: signed up through Supabase Studio (auto-confirmed user), signed in, sync created workspace `"shumailfarid813's workspace"` with OWNER member, dashboard renders the 3 legacy projects (and all other seeded counts). No console errors.
+
 ### Still pending
 
-- Supabase project (Shumail's own account) + `.env` wiring.
-- `db push` to add `Invitation` table to SQLite dev — gated on sign-off like Phase 2a.
-- Seed update: create a first OWNER-role invitation for the signed-in user's email so bootstrap works offline.
-- `/sign-in`, `/sign-in/callback`, `/accept-invite/[token]` pages (email + password, per chosen sign-in method).
-- Client-side sign-in → `/api/auth/sync` wiring.
-- Playwright: sign-in → sync → see legacy projects.
+- Seed update: create a first OWNER-role invitation for the signed-in user's email so an offline bootstrap can hand out memberships without the Supabase dashboard.
+- `/accept-invite/[token]` page for invitees.
+- Playwright: sign-in → sync → see legacy projects (port 3008).
 
 ### Pending
 
