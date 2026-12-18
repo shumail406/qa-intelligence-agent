@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { CheckCircle2, XCircle, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ThemeToggle } from './theme-toggle';
+import { workspaceFetch } from '@/lib/workspaces/client';
 
 type Status = { connected: boolean; version?: string; baseUrl: string; model?: string };
 
@@ -14,9 +15,9 @@ export function Topbar() {
     let cancelled = false;
     const tick = async () => {
       try {
-        const r = await fetch('/api/ollama/status', { cache: 'no-store' });
+        const r = await workspaceFetch('/api/ollama/status', { cache: 'no-store' });
         const data = await r.json();
-        if (!cancelled) setStatus(data);
+        if (!cancelled) setStatus(r.ok ? data : { connected: false, baseUrl: 'unknown' });
       } catch {
         if (!cancelled) setStatus({ connected: false, baseUrl: 'unknown' });
       } finally {

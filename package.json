@@ -19,6 +19,7 @@
     "db:studio:postgres": "prisma studio --schema prisma/schema.prisma",
     "db:validate": "node scripts/db-validate.mjs",
     "schemas:diff": "node scripts/schemas-diff.mjs",
+    "db:backfill:workspace-slugs": "tsx scripts/backfill-workspace-slugs.ts",
     "db:seed": "prisma db seed"
   },
   "prisma": {

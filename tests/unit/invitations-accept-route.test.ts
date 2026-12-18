@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   invitationUpdate: vi.fn(),
   userUpsert: vi.fn(),
   workspaceMemberUpsert: vi.fn(),
+  workspaceFindUnique: vi.fn(),
+  workspaceUpdate: vi.fn(),
   prismaTransaction: vi.fn(),
 }));
 
@@ -41,6 +43,10 @@ vi.mock('@/lib/db', async () => {
         update: mocks.invitationUpdate,
       },
       user: { upsert: mocks.userUpsert },
+      workspace: {
+        findUnique: mocks.workspaceFindUnique,
+        update: mocks.workspaceUpdate,
+      },
       workspaceMember: { upsert: mocks.workspaceMemberUpsert },
       $transaction: mocks.prismaTransaction,
     },
@@ -66,6 +72,8 @@ describe('/api/invitations/accept POST', () => {
     mocks.invitationUpdate.mockReset();
     mocks.userUpsert.mockReset();
     mocks.workspaceMemberUpsert.mockReset();
+    mocks.workspaceFindUnique.mockReset();
+    mocks.workspaceUpdate.mockReset();
     mocks.prismaTransaction.mockReset();
     mocks.requireSession.mockResolvedValue(SESSION);
     mocks.userUpsert.mockResolvedValue({ id: SESSION.userId });
@@ -84,12 +92,35 @@ describe('/api/invitations/accept POST', () => {
       role: 'MEMBER',
       status: 'PENDING',
       expiresAt: FUTURE,
+      workspace: { name: 'Acme', slug: 'acme' },
     });
     const res = await POST(req({ token: 'tkn_valid_12345678' }));
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body).toEqual({ workspaceId: 'ws_1' });
+    expect(body).toEqual({ workspaceId: 'ws_1', workspaceSlug: 'acme' });
     expect(mocks.prismaTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('assigns a slug when accepting into a slugless workspace', async () => {
+    mocks.invitationFindUnique.mockResolvedValue({
+      id: 'inv_1',
+      email: SESSION.email,
+      token: 'tkn',
+      workspaceId: 'ws_old',
+      role: 'MEMBER',
+      status: 'PENDING',
+      expiresAt: FUTURE,
+      workspace: { name: 'Old Team', slug: null },
+    });
+    mocks.workspaceFindUnique.mockResolvedValue(null);
+    const res = await POST(req({ token: 'tkn_valid_12345678' }));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body).toEqual({ workspaceId: 'ws_old', workspaceSlug: 'old-team' });
+    expect(mocks.workspaceUpdate).toHaveBeenCalledWith({
+      where: { id: 'ws_old' },
+      data: { slug: 'old-team' },
+    });
   });
 
   it('returns 400 when body is missing a token', async () => {
