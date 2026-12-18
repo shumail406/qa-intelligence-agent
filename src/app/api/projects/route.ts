@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '@/lib/db';
 import { requireWorkspace } from '@/lib/auth/workspace';
 import { authErrorResponse } from '@/lib/auth/route-helpers';
+import { recordAudit } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,6 +43,9 @@ export async function POST(req: Request) {
         description: parsed.data.description,
         workspaceId: ctx.workspaceId,
       },
+    });
+    await recordAudit(ctx, 'project.create', 'project', project.id, {
+      name: parsed.data.name,
     });
     return NextResponse.json({ project });
   } catch (err) {

@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { prisma, assertWorkspaceOwns } from '@/lib/db';
 import { requireWorkspace } from '@/lib/auth/workspace';
 import { authErrorResponse } from '@/lib/auth/route-helpers';
+import { recordAudit } from '@/lib/audit';
+import { consumeAiRateLimit } from '@/lib/rate-limit';
 import { analyzeRisk } from '@/lib/ai/modules/risk-analyzer';
 
 export const dynamic = 'force-dynamic';
@@ -15,6 +17,7 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
       include: { project: { select: { workspaceId: true } } },
     });
     assertWorkspaceOwns(req?.project, ctx);
+    consumeAiRateLimit(ctx.userId, ctx.workspaceId);
     const report = await analyzeRisk({
       refCode: req!.refCode,
       title: req!.title,
@@ -37,6 +40,10 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
         }),
       ),
     );
+    await recordAudit(ctx, 'requirement.risks', 'requirement', req!.id, {
+      created: created.length,
+      overallRiskScore: report.overallRiskScore,
+    });
     return NextResponse.json({ risks: created, summary: report.summary, overallRiskScore: report.overallRiskScore });
   } catch (err) {
     return authErrorResponse(err);

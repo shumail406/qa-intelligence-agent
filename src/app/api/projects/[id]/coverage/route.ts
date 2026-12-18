@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { prisma, assertWorkspaceOwns } from '@/lib/db';
 import { requireWorkspace } from '@/lib/auth/workspace';
 import { authErrorResponse } from '@/lib/auth/route-helpers';
+import { recordAudit } from '@/lib/audit';
+import { consumeAiRateLimit } from '@/lib/rate-limit';
 import { analyzeCoverage } from '@/lib/ai/modules/coverage-analyzer';
 
 export const dynamic = 'force-dynamic';
@@ -35,6 +37,7 @@ export async function POST(
         { status: 400 },
       );
     }
+    consumeAiRateLimit(ctx.userId, ctx.workspaceId);
     const report = await analyzeCoverage({
       requirements,
       testCases: testCases.map((t) => ({
@@ -45,12 +48,15 @@ export async function POST(
         requirementRef: t.requirement.refCode,
       })),
     });
-    await prisma.analysis.create({
+    const analysis = await prisma.analysis.create({
       data: {
         projectId: project!.id,
         kind: 'coverage',
         payload: JSON.stringify(report),
       },
+    });
+    await recordAudit(ctx, 'coverage.analyze', 'project', project!.id, {
+      analysisId: analysis.id,
     });
     return NextResponse.json({ report });
   } catch (err) {

@@ -5,6 +5,7 @@ import { nanoid } from 'nanoid';
 import { prisma, assertWorkspaceOwns } from '@/lib/db';
 import { requireWorkspace } from '@/lib/auth/workspace';
 import { authErrorResponse } from '@/lib/auth/route-helpers';
+import { recordAudit } from '@/lib/audit';
 import { ensureUploadsDir, extractText, UnsupportedFileTypeError } from '@/lib/documents/extract';
 
 const MIN_EXTRACTED_CHARS = 40;
@@ -101,6 +102,12 @@ export async function POST(req: Request) {
         storedPath,
         rawText: extract.text,
       },
+    });
+
+    await recordAudit(ctx, 'document.upload', 'document', document.id, {
+      fileName: document.fileName,
+      sizeBytes: document.sizeBytes,
+      projectId,
     });
 
     return NextResponse.json({

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { prisma } from '@/lib/db';
+import { requirePageWorkspace } from '@/lib/auth/page-workspace';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -10,6 +11,7 @@ import { CoveragePanel } from './coverage-panel';
 export const dynamic = 'force-dynamic';
 
 export default async function ProjectPage({ params }: { params: { id: string } }) {
+  const ctx = await requirePageWorkspace();
   const project = await prisma.project.findUnique({
     where: { id: params.id },
     include: {
@@ -21,7 +23,7 @@ export default async function ProjectPage({ params }: { params: { id: string } }
       _count: { select: { testCases: true, scenarios: true } },
     },
   });
-  if (!project) notFound();
+  if (!project || project.workspaceId !== ctx.workspaceId) notFound();
 
   const coverage = await prisma.analysis.findFirst({
     where: { projectId: project.id, kind: 'coverage' },

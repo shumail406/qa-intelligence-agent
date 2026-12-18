@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { prisma } from '@/lib/db';
+import { requirePageWorkspace } from '@/lib/auth/page-workspace';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 
@@ -8,7 +9,9 @@ export const dynamic = 'force-dynamic';
 const severityOrder = { critical: 0, high: 1, medium: 2, low: 3 } as const;
 
 export default async function RisksPage() {
+  const ctx = await requirePageWorkspace();
   const risks = await prisma.riskItem.findMany({
+    where: { requirement: { project: { workspaceId: ctx.workspaceId } } },
     orderBy: { createdAt: 'desc' },
     include: {
       requirement: {

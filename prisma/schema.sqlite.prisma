@@ -17,6 +17,7 @@ model User {
   workspaces      Workspace[]       @relation("WorkspaceOwner")
   memberships     WorkspaceMember[]
   invitationsSent Invitation[]      @relation("InvitationsSent")
+  auditLogs       AuditLog[]
 }
 
 model Workspace {
@@ -30,6 +31,7 @@ model Workspace {
   projects    Project[]
   settings    Setting[]
   invitations Invitation[]
+  auditLogs   AuditLog[]
 }
 
 model WorkspaceMember {
@@ -184,4 +186,21 @@ model Invitation {
 
   @@index([workspaceId, status])
   @@index([email, status])
+}
+
+model AuditLog {
+  id           String   @id @default(cuid())
+  workspaceId  String
+  actorId      String
+  action       String
+  resourceType String
+  resourceId   String?
+  metadata     String?
+  createdAt    DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actor     User      @relation(fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@index([resourceType, resourceId])
 }

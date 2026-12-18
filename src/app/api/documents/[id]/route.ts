@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs';
 import { prisma, assertWorkspaceOwns } from '@/lib/db';
 import { requireWorkspace, assertWorkspaceAdmin } from '@/lib/auth/workspace';
 import { authErrorResponse } from '@/lib/auth/route-helpers';
+import { recordAudit } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,6 +42,7 @@ export async function DELETE(_req: Request, { params }: { params: { id: string }
     assertWorkspaceOwns(doc?.project, ctx);
     await prisma.document.delete({ where: { id: doc!.id } });
     await fs.unlink(doc!.storedPath).catch(() => {});
+    await recordAudit(ctx, 'document.delete', 'document', doc!.id);
     return NextResponse.json({ ok: true });
   } catch (err) {
     return authErrorResponse(err);

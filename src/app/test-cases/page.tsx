@@ -8,6 +8,7 @@ import {
   SearchCheck,
 } from 'lucide-react';
 import { prisma } from '@/lib/db';
+import { requirePageWorkspace } from '@/lib/auth/page-workspace';
 import {
   Card,
   CardContent,
@@ -32,7 +33,9 @@ export default async function TestCasesPage({
 }
 
 async function ProjectTiles() {
+  const ctx = await requirePageWorkspace();
   const projects = await prisma.project.findMany({
+    where: { workspaceId: ctx.workspaceId },
     orderBy: { updatedAt: 'desc' },
     include: {
       _count: { select: { testCases: true, requirements: true } },
@@ -119,6 +122,7 @@ async function ProjectTiles() {
 }
 
 async function ProjectTestCases({ projectId }: { projectId: string }) {
+  const ctx = await requirePageWorkspace();
   const project = await prisma.project.findUnique({
     where: { id: projectId },
     include: {
@@ -130,7 +134,7 @@ async function ProjectTestCases({ projectId }: { projectId: string }) {
       },
     },
   });
-  if (!project) notFound();
+  if (!project || project.workspaceId !== ctx.workspaceId) notFound();
 
   const reviewScores = project.testCases
     .map((t) => t.reviewScore)

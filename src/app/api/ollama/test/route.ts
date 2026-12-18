@@ -2,12 +2,14 @@ import { NextResponse } from 'next/server';
 import { getProvider } from '@/lib/ai/provider';
 import { requireWorkspace } from '@/lib/auth/workspace';
 import { authErrorResponse } from '@/lib/auth/route-helpers';
+import { consumeAiRateLimit } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST() {
   try {
     const ctx = await requireWorkspace();
+    consumeAiRateLimit(ctx.userId, ctx.workspaceId);
     const provider = await getProvider(ctx.workspaceId);
     const started = Date.now();
     const res = await provider.generate(

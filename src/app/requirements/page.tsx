@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, ListChecks, ShieldAlert, ClipboardList, FolderKanban } from 'lucide-react';
 import { prisma } from '@/lib/db';
+import { requirePageWorkspace } from '@/lib/auth/page-workspace';
 import {
   Card,
   CardContent,
@@ -26,7 +27,9 @@ export default async function RequirementsPage({
 }
 
 async function ProjectTiles() {
+  const ctx = await requirePageWorkspace();
   const projects = await prisma.project.findMany({
+    where: { workspaceId: ctx.workspaceId },
     orderBy: { updatedAt: 'desc' },
     include: {
       _count: { select: { requirements: true, testCases: true } },
@@ -113,6 +116,7 @@ async function ProjectTiles() {
 }
 
 async function ProjectRequirements({ projectId }: { projectId: string }) {
+  const ctx = await requirePageWorkspace();
   const project = await prisma.project.findUnique({
     where: { id: projectId },
     include: {
@@ -124,7 +128,7 @@ async function ProjectRequirements({ projectId }: { projectId: string }) {
       },
     },
   });
-  if (!project) notFound();
+  if (!project || project.workspaceId !== ctx.workspaceId) notFound();
 
   const risks = project.requirements.reduce((n, r) => n + r._count.risks, 0);
   const tests = project.requirements.reduce((n, r) => n + r._count.testCases, 0);

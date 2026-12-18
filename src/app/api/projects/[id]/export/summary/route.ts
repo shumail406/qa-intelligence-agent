@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { prisma, assertWorkspaceOwns } from '@/lib/db';
 import { requireWorkspace } from '@/lib/auth/workspace';
 import { authErrorResponse } from '@/lib/auth/route-helpers';
+import { recordAudit } from '@/lib/audit';
+import { consumeAiRateLimit } from '@/lib/rate-limit';
 import { buildProjectSummary } from '@/lib/reports/summary';
 import { generateProjectReport } from '@/lib/ai/modules/report-generator';
 
@@ -23,7 +25,8 @@ export async function POST(
   { params }: { params: { id: string } },
 ) {
   try {
-    await assertProjectInWorkspace(params.id);
+    const ctx = await assertProjectInWorkspace(params.id);
+    consumeAiRateLimit(ctx.userId, ctx.workspaceId);
     const summary = await buildProjectSummary(params.id);
     if (!summary) {
       return NextResponse.json({ error: 'not found' }, { status: 404 });
@@ -64,12 +67,15 @@ export async function POST(
       topRisks,
       coverageGaps: gaps,
     });
-    await prisma.analysis.create({
+    const analysis = await prisma.analysis.create({
       data: {
         projectId: params.id,
         kind: 'summary',
         payload: JSON.stringify(report),
       },
+    });
+    await recordAudit(ctx, 'project.summary', 'project', params.id, {
+      analysisId: analysis.id,
     });
     return NextResponse.json({ report });
   } catch (err) {

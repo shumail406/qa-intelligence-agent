@@ -9,6 +9,7 @@ import {
 } from '@/lib/ai/provider';
 import { requireWorkspace, assertWorkspaceAdmin } from '@/lib/auth/workspace';
 import { authErrorResponse } from '@/lib/auth/route-helpers';
+import { recordAudit } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 
@@ -59,6 +60,10 @@ export async function POST(req: Request) {
       getActiveModel(ctx.workspaceId),
       getActiveBaseUrl(ctx.workspaceId),
     ]);
+    await recordAudit(ctx, 'settings.update', 'setting', null, {
+      model: parsed.data.model ?? null,
+      baseUrlChanged: Boolean(parsed.data.baseUrl),
+    });
     return NextResponse.json({ ok: true, current, baseUrl });
   } catch (err) {
     return authErrorResponse(err);

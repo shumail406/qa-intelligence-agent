@@ -28,6 +28,7 @@ vi.mock('@/lib/db', async () => {
   return {
     ...actual,
     prisma: {
+      auditLog: { create: vi.fn() },
       requirement: {
         findMany: mocks.requirementFindMany,
         findUnique: mocks.requirementFindUnique,

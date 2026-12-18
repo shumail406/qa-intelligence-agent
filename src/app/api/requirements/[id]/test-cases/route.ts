@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { prisma, assertWorkspaceOwns } from '@/lib/db';
 import { requireWorkspace } from '@/lib/auth/workspace';
 import { authErrorResponse } from '@/lib/auth/route-helpers';
+import { recordAudit } from '@/lib/audit';
+import { consumeAiRateLimit } from '@/lib/rate-limit';
 import { generateTestCases } from '@/lib/ai/modules/test-case-generator';
 
 export const dynamic = 'force-dynamic';
@@ -18,6 +20,7 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
       },
     });
     assertWorkspaceOwns(req?.project, ctx);
+    consumeAiRateLimit(ctx.userId, ctx.workspaceId);
     const existing = await prisma.testCase.count({ where: { projectId: req!.projectId } });
     const { testCases } = await generateTestCases({
       requirement: {
@@ -52,6 +55,9 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
         }),
       ),
     );
+    await recordAudit(ctx, 'requirement.test_cases', 'requirement', req!.id, {
+      created: created.length,
+    });
     return NextResponse.json({ testCases: created });
   } catch (err) {
     return authErrorResponse(err);

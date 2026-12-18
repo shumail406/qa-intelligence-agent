@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { requireSession } from '@/lib/auth/session';
 import { authErrorResponse } from '@/lib/auth/route-helpers';
+import { recordAudit } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 
@@ -54,6 +55,13 @@ export async function POST() {
         },
       },
     });
+
+    await recordAudit(
+      { workspaceId: workspace.id, userId: user.id },
+      'workspace.create',
+      'workspace',
+      workspace.id,
+    );
 
     return NextResponse.json({
       userId: user.id,

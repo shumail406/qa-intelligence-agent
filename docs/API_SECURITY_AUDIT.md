@@ -1,6 +1,6 @@
 # API_SECURITY_AUDIT.md
 
-Every route handler under `src/app/api/` must pass a `WorkspaceContext` check before touching data. **Status (Phase 3c–3e): all route files now carry a `requireWorkspace` / `requireSession` guard and workspace-ownership checks; document payload hygiene is in place.** Remaining cross-cutting work: rate limiting and the AuditLog model (see below).
+Every route handler under `src/app/api/` must pass a `WorkspaceContext` check before touching data. **Status (Phase 3 complete): all route files carry a `requireWorkspace` / `requireSession` guard and workspace-ownership checks; document payload hygiene, AI-route rate limiting, and the AuditLog model + writes are in place.**
 
 Legend for "Needed check":
 
@@ -11,6 +11,8 @@ Legend for "Needed check":
 - **—** — public (none currently qualify)
 
 ## Routes
+
+> The "Current check" column records the pre-Phase 3 baseline; every row below is now enforced as described in the status line above.
 
 | # | Method | Path | Resource | Current check | Needed check | Notes |
 |---|---|---|---|---|---|---|
@@ -46,9 +48,9 @@ Legend for "Needed check":
 ## Cross-cutting changes
 
 1. **Shared guard**: `src/lib/auth/require-workspace.ts` — reads Supabase session, resolves `workspaceId` from path/query/active workspace cookie, returns `WorkspaceContext` or throws `WorkspaceAuthorizationError`. ✅ Implemented as `src/lib/auth/workspace.ts` + `src/lib/auth/route-helpers.ts` (Phase 3a).
-2. **Rate limiting**: add a per-user, per-workspace token-bucket on AI-call routes (clarity / scenarios / test-cases / risks / review / analyze / ollama/test). Ollama is local so this is cost-free, but protects dev-laptop performance. ⏳ Pending.
+2. **Rate limiting**: add a per-user, per-workspace token-bucket on AI-call routes (clarity / scenarios / test-cases / risks / review / analyze / ollama/test / project coverage / project summary). Ollama is local so this is cost-free, but protects dev-laptop performance. ✅ Implemented in `src/lib/rate-limit.ts` (in-process token bucket, 429 + `Retry-After` through `authErrorResponse`), wired into every AI-call route (Phase 3f). Env knobs: `AI_RATE_LIMIT_CAPACITY`, `AI_RATE_LIMIT_REFILL_INTERVAL_MS`.
 3. **Document payload hygiene**: `storedPath` and full `rawText` never leave the server to the client unless the caller is OWNER. Scrub at the response boundary. ✅ Implemented for list/detail document routes (Phase 3c).
 4. **Error leakage**: never return Prisma errors verbatim. One generic `{ error: 'not found' }` for 404/403 to avoid existence disclosure. ✅ Route error paths go through `authErrorResponse`.
-5. **Audit log**: every mutating route writes an `AuditLog` row (new model in Phase 3 schema) with actor user id, workspace id, action, resource id. ⏳ Pending (schema change).
+5. **Audit log**: every mutating route writes an `AuditLog` row (new model in Phase 3 schema) with actor user id, workspace id, action, resource id. ✅ `AuditLog` added to both Prisma schemas (additive, SQLite pushed) and `recordAudit` wired into all mutating routes (Phase 3f). Production Postgres migration awaits Phase 6 review.
 
-Phase 3 lands these in one PR, grouped by resource. Tests: a Playwright pass per resource that an unauthenticated and cross-workspace user receives 401 / 403 respectively.
+Phase 3 is complete; page-level workspace scoping for server-component pages landed in Phase 3f via `requirePageWorkspace()`. Tests: unit coverage for guards/scoping/rate limiting/audit; Playwright auth pass remains in the e2e backlog.

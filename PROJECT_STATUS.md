@@ -1,6 +1,6 @@
 # PROJECT_STATUS.md
 
-_Last updated: 2026-12-15 — maintained per handover rule 13._
+_Last updated: 2026-12-18 — maintained per handover rule 13._
 
 ## Phase 1 — Architecture and Database Preparation — ✅ Done (PR [#1](https://github.com/shumail406/qa-intelligence-agent/pull/1))
 
@@ -75,13 +75,24 @@ _Last updated: 2026-12-15 — maintained per handover rule 13._
 - Document payload hygiene: list response omits `rawText` and `storedPath`; detail response omits `storedPath` (keeps `rawText`); nested `project.workspaceId` stripped from detail responses.
 - Errors on all changed routes now flow through `authErrorResponse` (401/403/404/500 generic messages; no Prisma/AI internals verbatim).
 - Tests: 50 new cases across `documents-route`, `documents-id-route`, `documents-analyze-route`, `requirements-route`, `requirements-ai-routes`, `test-cases-route`. Suite now 130/130 green; `tsc --noEmit` clean.
-- Remaining Phase 3 cross-cutting items from `docs/API_SECURITY_AUDIT.md`: AI-route rate limiting, AuditLog model + writes (schema change pending review), and page-level workspace scoping (folds into Phase 4 workspace route group).
+- Phase 3 cross-cutting follow-ups (AI-route rate limiting, AuditLog model + writes, page-level workspace scoping) finished in Phase 3f below.
+
+## Phase 3f — Rate limiting, AuditLog, page-level workspace scoping — ✅ Done
+
+- **Audit log model**: additive `AuditLog` model (`workspaceId`, `actorId`, `action`, `resourceType`, `resourceId?`, `metadata?`, `createdAt`, indexes on `(workspaceId, createdAt)` and `(resourceType, resourceId)`) on both `prisma/schema.prisma` and `prisma/schema.sqlite.prisma` (`schemas:diff` passes). SQLite pushed with pre-push snapshot `prisma/dev.db.pre-phase3` (gitignored); all pre-existing row counts preserved, `AuditLog` starts empty.
+- **`src/lib/audit.ts`** — `recordAudit(actor, action, resourceType, resourceId?, metadata?)`; called by every mutating route handler after the mutation succeeds:
+  - projects: create, delete, coverage analyze, summary report; documents: upload, delete, analyze; requirements: delete, clarity, scenarios, test-cases, risks; test-cases: delete, review; invitations: create, accept; settings: Ollama model/baseUrl update; auth sync: workspace creation.
+- **`src/lib/rate-limit.ts`** — in-process per-(workspace,user) token bucket (default burst 8, 1 token / 10s refill, env-overridable via `AI_RATE_LIMIT_CAPACITY` / `AI_RATE_LIMIT_REFILL_INTERVAL_MS`). Wired into all AI-call routes: project coverage, project summary report, document analyze, requirement clarity/scenarios/test-cases/risks, test-case review, `/api/ollama/test`. `RateLimitError` (429 + `Retry-After`) handled by `authErrorResponse`.
+- **`src/lib/auth/page-workspace.ts`** — `requirePageWorkspace()` resolves the active workspace for server components and redirects unauthenticated visitors to `/sign-in` (`AuthenticationError`), rethrowing other failures.
+- **Page-level workspace scoping** — all server-component pages now filter/check ownership against the active workspace: `/` dashboard, `/projects/[id]` (plus coverage/risk lookups after ownership check), `/requirements`, `/requirements/[id]`, `/test-cases`, `/test-cases/[id]`, `/risks`, `/reports` (selected project must be in the workspace), `/documents/[id]`. Thin shell pages (`/projects`, `/documents`, `/settings`) read data through the now-guarded API routes, and middleware gates them when Supabase env is configured.
+- **Tests**: new `audit.test.ts`, `rate-limit.test.ts`, `export-summary-route.test.ts`; extended `route-helpers.test.ts` (429 + Retry-After, 404 generic body); updated existing route test Prisma mocks for `auditLog`. Suite now **142/142 green** across 22 files; `npx tsc --noEmit` clean; `schemas:diff` passes; `npx next build` passes after fixing the pre-existing `/sign-in` `useSearchParams` prerender error with a Suspense boundary.
+- No production PostgreSQL push or migration generated (awaits Phase 6 migration review/sign-off).
 
 ### Pending
 
-- **Phase 3 remainder** — AI-route rate limiting, AuditLog model, page-level workspace scoping.
 - **Phase 3b/2c — `/accept-invite/[token]` UI** (invitation accept flow exists on the API).
-- **Phase 4 — Route-group restructuring.** Move pages into `(public)` and `(authenticated)/[workspaceSlug]/…` per `docs/ROUTE_STRUCTURE.md` (and wire server-component pages to workspace context).
+- **Playwright auth pass** — update e2e suite for cookie-based sign-in/sync and add unauthenticated/cross-workspace 401/403 checks per resource.
+- **Phase 4 — Route-group restructuring.** Move pages into `(public)` and `(authenticated)/[workspaceSlug]/…` per `docs/ROUTE_STRUCTURE.md` (server-component pages are already workspace-scoped via `requirePageWorkspace`).
 - **Phase 5 — Secure upload storage.** Replace on-disk `uploads/` with Supabase Storage + signed URLs, bucket-per-workspace policy.
 - **Phase 6 — Production provisioning.** Proper Prisma migrations against postgres (never `db push` in prod), environment hardening, secrets management, CI.
 

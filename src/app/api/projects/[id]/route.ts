@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma, assertWorkspaceOwns } from '@/lib/db';
 import { requireWorkspace, assertWorkspaceAdmin } from '@/lib/auth/workspace';
 import { authErrorResponse } from '@/lib/auth/route-helpers';
+import { recordAudit } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,6 +41,7 @@ export async function DELETE(
     });
     assertWorkspaceOwns(project, ctx);
     await prisma.project.delete({ where: { id: params.id } });
+    await recordAudit(ctx, 'project.delete', 'project', params.id);
     return NextResponse.json({ ok: true });
   } catch (err) {
     return authErrorResponse(err);

@@ -7,6 +7,7 @@ import {
   generateInvitationToken,
   invitationExpiry,
 } from '@/lib/auth/invitations';
+import { recordAudit } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 
@@ -48,6 +49,11 @@ export async function POST(req: NextRequest) {
         expiresAt: true,
         createdAt: true,
       },
+    });
+
+    await recordAudit(ctx, 'invitation.create', 'invitation', invitation.id, {
+      email: invitation.email,
+      role: invitation.role,
     });
 
     return NextResponse.json({ invitation }, { status: 201 });

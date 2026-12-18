@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { prisma, assertWorkspaceOwns } from '@/lib/db';
 import { requireWorkspace } from '@/lib/auth/workspace';
 import { authErrorResponse } from '@/lib/auth/route-helpers';
+import { recordAudit } from '@/lib/audit';
+import { consumeAiRateLimit } from '@/lib/rate-limit';
 import { analyzeRequirements } from '@/lib/ai/modules/requirement-analyzer';
 
 export const dynamic = 'force-dynamic';
@@ -27,6 +29,7 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
       );
     }
 
+    consumeAiRateLimit(ctx.userId, ctx.workspaceId);
     const result = await analyzeRequirements(doc!.rawText);
     // Clear previous requirements derived from this document to avoid duplicates
     await prisma.requirement.deleteMany({ where: { documentId: doc!.id } });
@@ -47,6 +50,9 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
         }),
       ),
     );
+    await recordAudit(ctx, 'document.analyze', 'document', doc!.id, {
+      created: created.length,
+    });
     return NextResponse.json({
       summary: result.summary,
       created: created.length,
