@@ -1,27 +1,33 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, assertWorkspaceOwns } from '@/lib/db';
+import { requireWorkspace } from '@/lib/auth/workspace';
+import { authErrorResponse } from '@/lib/auth/route-helpers';
 import { generateScenarios } from '@/lib/ai/modules/scenario-generator';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 180;
 
 export async function POST(_req: Request, { params }: { params: { id: string } }) {
-  const req = await prisma.requirement.findUnique({ where: { id: params.id } });
-  if (!req) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   try {
-    const { scenarios } = await generateScenarios({
-      refCode: req.refCode,
-      title: req.title,
-      description: req.description,
-      category: req.category,
+    const ctx = await requireWorkspace();
+    const req = await prisma.requirement.findUnique({
+      where: { id: params.id },
+      include: { project: { select: { workspaceId: true } } },
     });
-    await prisma.scenario.deleteMany({ where: { requirementId: req.id } });
+    assertWorkspaceOwns(req?.project, ctx);
+    const { scenarios } = await generateScenarios({
+      refCode: req!.refCode,
+      title: req!.title,
+      description: req!.description,
+      category: req!.category,
+    });
+    await prisma.scenario.deleteMany({ where: { requirementId: req!.id } });
     const created = await prisma.$transaction(
       scenarios.map((s) =>
         prisma.scenario.create({
           data: {
-            projectId: req.projectId,
-            requirementId: req.id,
+            projectId: req!.projectId,
+            requirementId: req!.id,
             title: s.title,
             description: s.description,
             type: s.type,
@@ -32,9 +38,6 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
     );
     return NextResponse.json({ scenarios: created });
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : String(err) },
-      { status: 500 },
-    );
+    return authErrorResponse(err);
   }
 }

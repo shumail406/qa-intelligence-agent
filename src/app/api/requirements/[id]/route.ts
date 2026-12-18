@@ -1,24 +1,43 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/db';
+import { prisma, assertWorkspaceOwns } from '@/lib/db';
+import { requireWorkspace, assertWorkspaceAdmin } from '@/lib/auth/workspace';
+import { authErrorResponse } from '@/lib/auth/route-helpers';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(_req: Request, { params }: { params: { id: string } }) {
-  const requirement = await prisma.requirement.findUnique({
-    where: { id: params.id },
-    include: {
-      project: { select: { id: true, name: true } },
-      document: { select: { id: true, fileName: true } },
-      scenarios: true,
-      testCases: true,
-      risks: true,
-    },
-  });
-  if (!requirement) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-  return NextResponse.json({ requirement });
+  try {
+    const ctx = await requireWorkspace();
+    const requirement = await prisma.requirement.findUnique({
+      where: { id: params.id },
+      include: {
+        project: { select: { id: true, name: true, workspaceId: true } },
+        document: { select: { id: true, fileName: true } },
+        scenarios: true,
+        testCases: true,
+        risks: true,
+      },
+    });
+    assertWorkspaceOwns(requirement?.project, ctx);
+    const { workspaceId: _workspaceId, ...project } = requirement!.project;
+    return NextResponse.json({ requirement: { ...requirement, project } });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }
 
 export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
-  await prisma.requirement.delete({ where: { id: params.id } });
-  return NextResponse.json({ ok: true });
+  try {
+    const ctx = await requireWorkspace();
+    assertWorkspaceAdmin(ctx);
+    const requirement = await prisma.requirement.findUnique({
+      where: { id: params.id },
+      select: { id: true, project: { select: { workspaceId: true } } },
+    });
+    assertWorkspaceOwns(requirement?.project, ctx);
+    await prisma.requirement.delete({ where: { id: requirement!.id } });
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    return authErrorResponse(err);
+  }
 }
