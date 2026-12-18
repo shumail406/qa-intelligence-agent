@@ -1,6 +1,6 @@
 # API_SECURITY_AUDIT.md
 
-Every route handler under `src/app/api/` must pass a `WorkspaceContext` check before touching data. Today **none of them do.** Phase 3 implements this table.
+Every route handler under `src/app/api/` must pass a `WorkspaceContext` check before touching data. **Status (Phase 3c–3e): all route files now carry a `requireWorkspace` / `requireSession` guard and workspace-ownership checks; document payload hygiene is in place.** Remaining cross-cutting work: rate limiting and the AuditLog model (see below).
 
 Legend for "Needed check":
 
@@ -45,10 +45,10 @@ Legend for "Needed check":
 
 ## Cross-cutting changes
 
-1. **Shared guard**: `src/lib/auth/require-workspace.ts` — reads Supabase session, resolves `workspaceId` from path/query/active workspace cookie, returns `WorkspaceContext` or throws `WorkspaceAuthorizationError`.
-2. **Rate limiting**: add a per-user, per-workspace token-bucket on AI-call routes (clarity / scenarios / test-cases / risks / review / analyze / ollama/test). Ollama is local so this is cost-free, but protects dev-laptop performance.
-3. **Document payload hygiene**: `storedPath` and full `rawText` never leave the server to the client unless the caller is OWNER. Scrub at the response boundary.
-4. **Error leakage**: never return Prisma errors verbatim. One generic `{ error: 'not found' }` for 404/403 to avoid existence disclosure.
-5. **Audit log**: every mutating route writes an `AuditLog` row (new model in Phase 3 schema) with actor user id, workspace id, action, resource id.
+1. **Shared guard**: `src/lib/auth/require-workspace.ts` — reads Supabase session, resolves `workspaceId` from path/query/active workspace cookie, returns `WorkspaceContext` or throws `WorkspaceAuthorizationError`. ✅ Implemented as `src/lib/auth/workspace.ts` + `src/lib/auth/route-helpers.ts` (Phase 3a).
+2. **Rate limiting**: add a per-user, per-workspace token-bucket on AI-call routes (clarity / scenarios / test-cases / risks / review / analyze / ollama/test). Ollama is local so this is cost-free, but protects dev-laptop performance. ⏳ Pending.
+3. **Document payload hygiene**: `storedPath` and full `rawText` never leave the server to the client unless the caller is OWNER. Scrub at the response boundary. ✅ Implemented for list/detail document routes (Phase 3c).
+4. **Error leakage**: never return Prisma errors verbatim. One generic `{ error: 'not found' }` for 404/403 to avoid existence disclosure. ✅ Route error paths go through `authErrorResponse`.
+5. **Audit log**: every mutating route writes an `AuditLog` row (new model in Phase 3 schema) with actor user id, workspace id, action, resource id. ⏳ Pending (schema change).
 
 Phase 3 lands these in one PR, grouped by resource. Tests: a Playwright pass per resource that an unauthenticated and cross-workspace user receives 401 / 403 respectively.

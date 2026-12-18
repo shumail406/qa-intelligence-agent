@@ -66,11 +66,22 @@ _Last updated: 2026-12-15 — maintained per handover rule 13._
 - `/accept-invite/[token]` page for invitees.
 - Playwright: sign-in → sync → see legacy projects (port 3008).
 
+## Phase 3c–3e — Documents, Requirements, Test Cases route security — ✅ Done
+
+- Every remaining route handler is now behind `requireWorkspace()` and workspace-ownership checks (`assertWorkspaceOwns` / workspace-scoped `where` clauses):
+  - `/api/documents` (GET list scoped through `project.workspaceId`, POST upload verifies project ownership), `/api/documents/[id]` (GET/DELETE ownership + OWNER/ADMIN for delete), `/api/documents/[id]/analyze` (ownership before AI call).
+  - `/api/requirements` (GET list scoped), `/api/requirements/[id]` (GET ownership, DELETE OWNER/ADMIN + ownership), AI routes clarity/scenarios/test-cases/risks (ownership before AI call).
+  - `/api/test-cases` (GET list scoped), `/api/test-cases/[id]` (GET ownership, DELETE OWNER/ADMIN + ownership), `/api/test-cases/[id]/review` (ownership before AI call).
+- Document payload hygiene: list response omits `rawText` and `storedPath`; detail response omits `storedPath` (keeps `rawText`); nested `project.workspaceId` stripped from detail responses.
+- Errors on all changed routes now flow through `authErrorResponse` (401/403/404/500 generic messages; no Prisma/AI internals verbatim).
+- Tests: 50 new cases across `documents-route`, `documents-id-route`, `documents-analyze-route`, `requirements-route`, `requirements-ai-routes`, `test-cases-route`. Suite now 130/130 green; `tsc --noEmit` clean.
+- Remaining Phase 3 cross-cutting items from `docs/API_SECURITY_AUDIT.md`: AI-route rate limiting, AuditLog model + writes (schema change pending review), and page-level workspace scoping (folds into Phase 4 workspace route group).
+
 ### Pending
 
-- **Phase 2b/2c — Supabase Auth integration.** Install `@supabase/supabase-js` + `@supabase/ssr`, wire sign-in / sign-up / sign-out, mirror `auth.users` into local `User` rows, seed a "Legacy workspace" that owns the 3 existing projects, add Platform Admin role, build invite-only onboarding.
-- **Phase 3 — API security pass.** All 21 route handlers listed in `docs/API_SECURITY_AUDIT.md` get an auth guard + workspace-ownership check. Documents must also stop leaking `storedPath` and raw text to anyone with the ID.
-- **Phase 4 — Route-group restructuring.** Move pages into `(public)` and `(authenticated)/[workspaceSlug]/…` per `docs/ROUTE_STRUCTURE.md`.
+- **Phase 3 remainder** — AI-route rate limiting, AuditLog model, page-level workspace scoping.
+- **Phase 3b/2c — `/accept-invite/[token]` UI** (invitation accept flow exists on the API).
+- **Phase 4 — Route-group restructuring.** Move pages into `(public)` and `(authenticated)/[workspaceSlug]/…` per `docs/ROUTE_STRUCTURE.md` (and wire server-component pages to workspace context).
 - **Phase 5 — Secure upload storage.** Replace on-disk `uploads/` with Supabase Storage + signed URLs, bucket-per-workspace policy.
 - **Phase 6 — Production provisioning.** Proper Prisma migrations against postgres (never `db push` in prod), environment hardening, secrets management, CI.
 
