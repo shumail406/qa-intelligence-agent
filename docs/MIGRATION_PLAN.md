@@ -58,6 +58,13 @@ Four rows: `REQ-001..REQ-004`. Plan on sign-off: `UPDATE Requirement SET documen
 
 Every handler loads a `WorkspaceContext` via a server helper that reads the Supabase session cookie, resolves the active workspace, and 403s otherwise. Workspace-scoped queries use the `workspaceScope` helper in `src/lib/db.ts`. Direct-by-id queries use `assertWorkspaceOwns` after the lookup.
 
+## Phase 4 — Route groups and workspace URLs (see `docs/ROUTE_STRUCTURE.md`)
+
+- Additive `Workspace.slug String? @unique` on both schemas; push to local SQLite after snapshot `prisma/dev.db.pre-phase4`, then backfill existing rows with `npm run db:backfill:workspace-slugs`. No Postgres push.
+- Pages moved into `(public)`, `(authenticated)/w/[workspaceSlug]/…`, and `(admin)/platform/…` with guard layouts. Root `/` resolves the default workspace; middleware 302s legacy flat paths.
+- API workspace resolution now honors `x-workspace-slug` from workspace-aware browser calls before the active-workspace cookie. `POST /api/invitations/accept` returns `workspaceSlug` (generating a slug if absent) so the invite page can route straight into the workspace.
+- New APIs: `GET /api/workspaces` (membership switcher list + platform role).
+
 ## Phase 6 — Production PostgreSQL
 
 - Create a real Prisma migration folder (`prisma/migrations/...`) off the postgres schema. **Never** `db push` in prod.

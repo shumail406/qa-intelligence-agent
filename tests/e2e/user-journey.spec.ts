@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import path from 'node:path';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
+import { workspaceUrl } from './workspace';
 
 // Full, non-AI user journey: create project → upload document → verify it shows → navigate → delete.
 // This purposely skips AI-dependent steps so the suite is deterministic without Ollama.
@@ -9,7 +10,7 @@ test('user journey: create project, upload doc, see it in the project', async ({
   const projectName = `Playwright Project ${Date.now()}`;
 
   // 1. Create project
-  await page.goto('/projects');
+  await page.goto(workspaceUrl('/projects'));
   await page.getByLabel('Name').fill(projectName);
   await page.getByLabel('Description').fill('Playwright end-to-end run');
   await page.getByRole('button', { name: /Create project/i }).click();
@@ -62,12 +63,12 @@ test('user journey: create project, upload doc, see it in the project', async ({
 test('reports page offers Excel, PDF, JSON downloads when a project exists', async ({ page }) => {
   // Create a throwaway project so the Reports page has content
   const name = `Reports Test ${Date.now()}`;
-  await page.goto('/projects');
+  await page.goto(workspaceUrl('/projects'));
   await page.getByLabel('Name').fill(name);
   await page.getByRole('button', { name: /Create project/i }).click();
   await expect(page.getByRole('link', { name })).toBeVisible();
 
-  await page.goto('/reports');
+  await page.goto(workspaceUrl('/reports'));
   await expect(page.getByRole('button', { name: /Excel/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /PDF/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /JSON/ })).toBeVisible();

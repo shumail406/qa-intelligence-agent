@@ -16,6 +16,7 @@ const DEV_USER_ID = 'dev_local_user';
 const DEV_USER_EMAIL = 'dev@local';
 const DEV_USER_NAME = 'Local Dev';
 const LEGACY_WORKSPACE_NAME = 'Legacy workspace';
+const LEGACY_WORKSPACE_SLUG = 'legacy-workspace';
 
 async function main() {
   const user = await prisma.user.upsert({
@@ -33,7 +34,16 @@ async function main() {
   });
   if (!workspace) {
     workspace = await prisma.workspace.create({
-      data: { ownerId: user.id, name: LEGACY_WORKSPACE_NAME },
+      data: {
+        ownerId: user.id,
+        name: LEGACY_WORKSPACE_NAME,
+        slug: LEGACY_WORKSPACE_SLUG,
+      },
+    });
+  } else if (!workspace.slug) {
+    workspace = await prisma.workspace.update({
+      where: { id: workspace.id },
+      data: { slug: LEGACY_WORKSPACE_SLUG },
     });
   }
 

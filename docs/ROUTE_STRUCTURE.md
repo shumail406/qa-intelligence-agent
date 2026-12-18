@@ -1,6 +1,6 @@
 # ROUTE_STRUCTURE.md
 
-Decision needed before Phase 4 restructuring. **Recommendation at the bottom.**
+**Status: implemented in Phase 4** using the recommended path-prefix design below.
 
 ## Today
 
@@ -70,4 +70,14 @@ src/app/
 
 Trade-off accepted: existing bookmarks break once. Mitigation: keep `/projects/[id]` style URLs working for one release as 302 redirects to the signed-in user's default workspace.
 
-Awaiting sign-off before Phase 4.
+## Implemented in Phase 4
+
+- `Workspace.slug` (nullable, unique) added to both Prisma schemas; existing SQLite workspaces backfilled via `npm run db:backfill:workspace-slugs`. Code lazily generates slugs for newly created workspaces.
+- Route groups:
+  - `src/app/(public)/sign-in/` and `src/app/(public)/accept-invite/[token]/`
+  - `src/app/(authenticated)/w/[workspaceSlug]/…` (guard layout + every page calls `requirePageWorkspace(params.workspaceSlug)`)
+  - `src/app/(admin)/platform/…` (`overview`, `workspaces`, `users`, `invitations`; layout + each page calls `requirePagePlatformAdmin()`)
+- `/` redirects signed-in users to their cookie-selected workspace (if still a member) or default workspace, creating one via `/api/auth/sync` helpers when needed.
+- Legacy flat URLs (`/projects`, `/documents`, …) 302-redirect in middleware to `/w/[cookieSlug]/…`, or to `/?next=…` so the root resolver can pick the default workspace while preserving the target path.
+- Browser API calls send `x-workspace-slug` via `workspaceFetch()`; `requireWorkspace()` resolves explicit `workspaceId` → header slug → active-workspace cookie → single-membership fallback.
+- Sidebar has a multi-workspace switcher (from `GET /api/workspaces`) and a Platform-admin section; settings includes an invitations panel; `/accept-invite/[token]` accepts and redirects into the joined workspace.

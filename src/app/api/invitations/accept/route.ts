@@ -4,6 +4,7 @@ import { prisma } from '@/lib/db';
 import { requireSession } from '@/lib/auth/session';
 import { authErrorResponse } from '@/lib/auth/route-helpers';
 import { isExpired } from '@/lib/auth/invitations';
+import { ensureWorkspaceSlug } from '@/lib/auth/ensure-workspace';
 import { recordAudit } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
@@ -24,6 +25,9 @@ export async function POST(req: NextRequest) {
 
     const invitation = await prisma.invitation.findUnique({
       where: { token: parsed.data.token },
+      include: {
+        workspace: { select: { name: true, slug: true } },
+      },
     });
     if (!invitation) {
       return NextResponse.json({ error: 'invitation not found' }, { status: 404 });
@@ -75,6 +79,12 @@ export async function POST(req: NextRequest) {
       }),
     ]);
 
+    const workspaceSlug = await ensureWorkspaceSlug({
+      id: invitation.workspaceId,
+      name: invitation.workspace.name,
+      slug: invitation.workspace.slug,
+    });
+
     await recordAudit(
       { workspaceId: invitation.workspaceId, userId: session.userId },
       'invitation.accept',
@@ -82,7 +92,10 @@ export async function POST(req: NextRequest) {
       invitation.id,
     );
 
-    return NextResponse.json({ workspaceId: invitation.workspaceId });
+    return NextResponse.json({
+      workspaceId: invitation.workspaceId,
+      workspaceSlug,
+    });
   } catch (err) {
     return authErrorResponse(err);
   }

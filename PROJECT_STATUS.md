@@ -88,26 +88,40 @@ _Last updated: 2026-12-18 — maintained per handover rule 13._
 - **Tests**: new `audit.test.ts`, `rate-limit.test.ts`, `export-summary-route.test.ts`; extended `route-helpers.test.ts` (429 + Retry-After, 404 generic body); updated existing route test Prisma mocks for `auditLog`. Suite now **142/142 green** across 22 files; `npx tsc --noEmit` clean; `schemas:diff` passes; `npx next build` passes after fixing the pre-existing `/sign-in` `useSearchParams` prerender error with a Suspense boundary.
 - No production PostgreSQL push or migration generated (awaits Phase 6 migration review/sign-off).
 
+## Phase 4 — Route groups, workspace slugs, guard layouts — ✅ Done
+
+- **Schema**: additive `Workspace.slug String? @unique` on both Prisma schemas (`schemas:diff` passes). Snapshot `prisma/dev.db.pre-phase4`; local SQLite pushed with `--accept-data-loss` (unique-constraint warning only; column new + nullable). Existing row counts preserved. Backfilled: `legacy-workspace`, `shumailfarid813s-workspace`, `shumail-farids-workspace`. No Postgres push.
+- **Slug helpers**: `src/lib/workspaces/slug.ts` (`slugifyWorkspaceName`, `uniqueWorkspaceSlug`), `src/lib/workspaces/active.ts` (`workspaceSlugFromPath`, `workspacePath`, cookie/header constants), `src/lib/workspaces/client.ts` (`workspaceFetch` attaching `x-workspace-slug`), `scripts/backfill-workspace-slugs.ts` + `db:backfill:workspace-slugs` script.
+- **Auth/workspace**: `src/lib/auth/ensure-workspace.ts` mirrors users and creates/backfills slugged workspaces; `requireWorkspace()` resolves explicit `workspaceId` → header slug → active-workspace cookie → single membership; `requireWorkspaceBySlug()` and `requirePlatformAdmin()` added; `requirePageWorkspace(slug)` + `requirePagePlatformAdmin()` in `page-workspace.ts`.
+- **Routes**:
+  - `(public)`: `/sign-in` (Suspense preserved; post-auth redirects straight to `/w/[slug]/…`), `/accept-invite/[token]` (session check, accept, redirect to workspace).
+  - `(authenticated)/w/[workspaceSlug]/`: guard layout + dashboard, projects, documents, requirements, test-cases, risks, reports, settings; all links are workspace-prefixed; client fetches use `workspaceFetch`.
+  - `(admin)/platform/`: guard layout + overview, workspaces, users, invitations read-only pages.
+  - Root `/`: redirects to cookie workspace if still a member, otherwise default workspace; honors `?next=` for legacy bookmarks.
+  - Middleware: `/api/*` unauthenticated returns JSON 401; legacy flat app paths 302 to `/w/[slug]/…` or `/?next=…`; sets `qa_workspace_slug` cookie when visiting `/w/[slug]/…`.
+- **UI**: sidebar workspace switcher (multi-workspace) + platform-admin nav; settings `InvitationsPanel` (create invite, copy `/accept-invite/[token]` link, list status); new `GET /api/workspaces`; accept route returns `workspaceSlug` (lazily backfills slug if missing).
+- **Tests**: extended `workspace.test.ts`; updated `invitations-accept-route.test.ts`; new `workspace-slug.test.ts`, `workspaces-route.test.ts`, `ensure-workspace.test.ts`; e2e specs moved to `/w/[workspaceSlug]/…` via `tests/e2e/workspace.ts` (`E2E_WORKSPACE_SLUG` override).
+- **Verification**: `npm test` → **167/167 passed across 25 files**; `npx tsc --noEmit` clean; `npm run schemas:diff` passes; `npx next build` succeeds with the new route tree. Playwright auth run still pending (needs Supabase-authenticated storage state).
+
 ### Pending
 
-- **Phase 3b/2c — `/accept-invite/[token]` UI** (invitation accept flow exists on the API).
-- **Playwright auth pass** — update e2e suite for cookie-based sign-in/sync and add unauthenticated/cross-workspace 401/403 checks per resource.
-- **Phase 4 — Route-group restructuring.** Move pages into `(public)` and `(authenticated)/[workspaceSlug]/…` per `docs/ROUTE_STRUCTURE.md` (server-component pages are already workspace-scoped via `requirePageWorkspace`).
+- **Playwright auth pass** — run e2e with an authenticated Supabase storage state (and `E2E_WORKSPACE_SLUG` matching that user's workspace); add unauthenticated 401 / cross-workspace 404 checks per resource.
 - **Phase 5 — Secure upload storage.** Replace on-disk `uploads/` with Supabase Storage + signed URLs, bucket-per-workspace policy.
 - **Phase 6 — Production provisioning.** Proper Prisma migrations against postgres (never `db push` in prod), environment hardening, secrets management, CI.
+- Seed update to bootstrap an OWNER invitation for offline invite testing (still optional; UI can invite once signed in as OWNER).
 
-### Decisions open (none block Phase 1)
+### Decisions resolved
 
-- Workspace URL shape — path prefix `/w/[slug]/…` vs subdomain vs single-default-workspace redirect. Recommendation + trade-offs in `docs/ROUTE_STRUCTURE.md`. Awaits sign-off.
-- Platform admin modeling — `role String @default("USER")` on `User`, vs separate `PlatformAdmin` table. Recommendation: field on `User`.
-- Legacy data seed — one workspace called "Legacy workspace" owned by a seeded dev user. Not seeded yet; waits until Phase 2 runs `db push`.
+- Workspace URL shape — path prefix `/w/[slug]/…` implemented per recommendation in `docs/ROUTE_STRUCTURE.md`; legacy URLs 302-redirect for one release.
+- Platform admin modeling — `User.role` with `PLATFORM_ADMIN`; read-only `/platform` pages added.
+- Legacy data seed — `Legacy workspace` (`legacy-workspace`) seeded and all pre-existing projects attached.
 
 ### Known issues / risks
 
-- No Playwright run this phase. The dev SQLite database hasn't been pushed yet, so the running app can't exercise the new models. Deferred to Phase 2 along with the seed.
-- `dev` and `build` scripts both regenerate the same `@prisma/client`. Whichever ran last wins at runtime. `db:validate` catches drift; a single generation per boot would eliminate the race.
-- Unused deps `openai@^7.74.0` and `pdfjs-dist@^4.8.69` still in `package.json`. Removal queued for Phase 2 cleanup.
-- `Setting` NULL + unique: PostgreSQL treats NULLs as distinct in unique constraints, so two global rows for the same `key` are theoretically possible via a race. Phase 2 will add a partial unique index `WHERE workspace_id IS NULL` in the postgres migration.
+- `dev` and `build` scripts both regenerate the same `@prisma/client`. Whichever ran last wins at runtime. `db:validate` catches drift; a single generation per boot would eliminate the race. (Current local client is SQLite; re-run `npm run db:generate:sqlite` after `npm run build` before local dev.)
+- Unused deps `openai@^7.74.0` and `pdfjs-dist@^4.8.69` still in `package.json`. Removal queued for cleanup.
+- `Setting` NULL + unique: PostgreSQL treats NULLs as distinct in unique constraints, so two global rows for the same `key` are theoretically possible via a race. Phase 6 postgres migration will add a partial unique index `WHERE workspace_id IS NULL`.
+- Export download anchors rely on the active-workspace cookie (set by middleware on `/w/[slug]/…`); header isolation covers JS fetches, and multi-tab export races remain a minor edge case.
 
 ### Rules for Working (enforced every phase)
 

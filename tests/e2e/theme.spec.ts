@@ -1,9 +1,10 @@
 import { test, expect } from '@playwright/test';
+import { workspaceUrl } from './workspace';
 
 test('theme toggle switches to dark mode and persists on reload', async ({ page, context }) => {
   // Start fresh (no stored preference)
   await context.clearCookies();
-  await page.goto('/');
+  await page.goto(workspaceUrl());
   // Ensure we start in light mode
   await page.evaluate(() => {
     try {

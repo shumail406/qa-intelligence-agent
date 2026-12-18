@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test';
+import { workspaceUrl } from './workspace';
 
 test('home page renders with navigation tiles', async ({ page }) => {
-  await page.goto('/');
+  await page.goto(workspaceUrl());
   await expect(page.getByRole('heading', { name: 'Welcome' })).toBeVisible();
   // tile count links to the five main sections
   await expect(page.getByRole('link', { name: /Projects/ }).first()).toBeVisible();
@@ -12,7 +13,7 @@ test('home page renders with navigation tiles', async ({ page }) => {
 });
 
 test('settings page shows Ollama connection section and reports status', async ({ page }) => {
-  await page.goto('/settings');
+  await page.goto(workspaceUrl('/settings'));
   await expect(page.getByRole('heading', { name: 'Ollama Connection' })).toBeVisible();
   // Either Connected or Offline must appear
   await expect(
@@ -22,7 +23,7 @@ test('settings page shows Ollama connection section and reports status', async (
 
 test('sidebar navigates between main sections', async ({ page }) => {
   const h1 = (name: string | RegExp) => page.getByRole('heading', { name, level: 1 });
-  await page.goto('/');
+  await page.goto(workspaceUrl());
   await page.getByRole('link', { name: /^Projects$/ }).click();
   await expect(h1('Projects')).toBeVisible();
   await page.getByRole('link', { name: /^Documents$/ }).click();
