@@ -17,6 +17,24 @@ type Summary = {
   recommendations: string[];
 };
 
+export function filenameFromContentDisposition(
+  header: string | null,
+): string | null {
+  if (!header) return null;
+  const star = /filename\*=UTF-8''([^;]+)/i.exec(header);
+  if (star) {
+    try {
+      return decodeURIComponent(star[1].trim());
+    } catch {
+      // Fall through to the plain filename param.
+    }
+  }
+  const quoted = /filename="([^"]+)"/i.exec(header);
+  if (quoted) return quoted[1];
+  const plain = /filename=([^;]+)/i.exec(header);
+  return plain ? plain[1].trim() : null;
+}
+
 export function ReportExports({
   projectId,
   projectName,
@@ -27,6 +45,9 @@ export function ReportExports({
   const [summary, setSummary] = useState<Summary | null>(null);
   const [generatedAt, setGeneratedAt] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [downloading, setDownloading] = useState<
+    'excel' | 'pdf' | 'json' | null
+  >(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -58,6 +79,36 @@ export function ReportExports({
       setGeneratedAt(new Date().toISOString());
     } finally {
       setBusy(false);
+    }
+  };
+
+  const download = async (kind: 'excel' | 'pdf' | 'json') => {
+    setDownloading(kind);
+    setError(null);
+    try {
+      const r = await workspaceFetch(`/api/projects/${projectId}/export/${kind}`, {
+        cache: 'no-store',
+      });
+      if (!r.ok) {
+        const data = await r.json().catch(() => null);
+        setError(data?.error ?? `Download failed (${r.status})`);
+        return;
+      }
+      const blob = await r.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = objectUrl;
+      anchor.download =
+        filenameFromContentDisposition(r.headers.get('content-disposition')) ??
+        `${projectName}.${kind === 'excel' ? 'xlsx' : kind}`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch {
+      setError('Download failed. Please try again.');
+    } finally {
+      setDownloading(null);
     }
   };
 
@@ -134,27 +185,42 @@ export function ReportExports({
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
-          <a href={`/api/projects/${projectId}/export/excel`}>
-            <Button variant="outline">
-              <FileSpreadsheet className="mr-2 h-4 w-4" />
-              Excel (.xlsx)
-            </Button>
-          </a>
-          <a href={`/api/projects/${projectId}/export/pdf`}>
-            <Button variant="outline">
-              <FileText className="mr-2 h-4 w-4" />
-              PDF (.pdf)
-            </Button>
-          </a>
-          <a
-            href={`/api/projects/${projectId}/export/json`}
-            download={`${projectName}.json`}
+          <Button
+            variant="outline"
+            onClick={() => download('excel')}
+            disabled={downloading !== null}
           >
-            <Button variant="ghost">
+            {downloading === 'excel' ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <FileSpreadsheet className="mr-2 h-4 w-4" />
+            )}
+            Excel (.xlsx)
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => download('pdf')}
+            disabled={downloading !== null}
+          >
+            {downloading === 'pdf' ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <FileText className="mr-2 h-4 w-4" />
+            )}
+            PDF (.pdf)
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => download('json')}
+            disabled={downloading !== null}
+          >
+            {downloading === 'json' ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
               <Download className="mr-2 h-4 w-4" />
-              JSON
-            </Button>
-          </a>
+            )}
+            JSON
+          </Button>
         </CardContent>
       </Card>
     </div>

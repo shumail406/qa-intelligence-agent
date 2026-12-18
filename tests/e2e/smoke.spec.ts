@@ -21,6 +21,31 @@ test('settings page shows Ollama connection section and reports status', async (
   ).toBeVisible({ timeout: 10_000 });
 });
 
+test('legacy flat URL redirects into the active workspace', async ({ page }) => {
+  await page.goto('/projects');
+  await expect(page).toHaveURL(
+    new RegExp(`/w/[^/]+/projects(\\?.*)?$`),
+  );
+  await expect(page.getByRole('heading', { name: 'Projects', level: 1 })).toBeVisible();
+});
+
+test('signed-out visitors are redirected and API requests return 401', async ({ browser }) => {
+  const context = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+  });
+  const page = await context.newPage();
+  await page.goto(workspaceUrl());
+  await expect(page).toHaveURL(/\/sign-in\?next=/);
+  const apiResponse = await context.request.get('/api/workspaces');
+  expect(apiResponse.status()).toBe(401);
+  await context.close();
+});
+
+test('unknown workspace slugs render 404', async ({ page }) => {
+  const response = await page.goto('/w/definitely-not-a-real-workspace-slug');
+  expect(response?.status()).toBe(404);
+});
+
 test('sidebar navigates between main sections', async ({ page }) => {
   const h1 = (name: string | RegExp) => page.getByRole('heading', { name, level: 1 });
   await page.goto(workspaceUrl());

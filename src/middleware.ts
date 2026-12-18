@@ -27,12 +27,28 @@ function safeNextPath(value: string | null): string | null {
 }
 
 export async function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl;
   let supabaseResponse = NextResponse.next({ request });
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  // When Supabase env is absent (e.g. CI without secrets), skip the gate.
-  if (!url || !anonKey) return supabaseResponse;
+  // Development/CI without secrets keeps the old local bypass. Production
+  // fails closed instead of silently exposing the app without auth checks.
+  if (!url || !anonKey) {
+    if (process.env.NODE_ENV === 'production') {
+      if (pathname.startsWith('/api/')) {
+        return NextResponse.json(
+          { error: 'authentication unavailable' },
+          { status: 503 },
+        );
+      }
+      return new NextResponse('Authentication is not configured.', {
+        status: 503,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      });
+    }
+    return supabaseResponse;
+  }
 
   const supabase = createServerClient(url, anonKey, {
     cookies: {
@@ -55,7 +71,6 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { pathname } = request.nextUrl;
   const publicPath = isPublicPath(pathname);
 
   if (!user && !publicPath) {

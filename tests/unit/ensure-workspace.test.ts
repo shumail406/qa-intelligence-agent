@@ -65,6 +65,32 @@ describe('ensureWorkspaceSlug', () => {
       data: { slug: 'acme-2' },
     });
   });
+
+  it('recovers when a concurrent request claims the same slug', async () => {
+    mocks.workspaceFindUnique.mockResolvedValue(null);
+    const conflict = Object.assign(new Error('Unique constraint failed'), {
+      code: 'P2002',
+    });
+    mocks.workspaceUpdate.mockRejectedValueOnce(conflict);
+    await expect(
+      ensureWorkspaceSlug({ id: 'ws_1', name: 'Acme', slug: null }),
+    ).resolves.toBe('acme');
+    expect(mocks.workspaceUpdate).toHaveBeenCalledTimes(2);
+  });
+
+  it('returns the slug another concurrent request already stored', async () => {
+    mocks.workspaceFindUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ slug: 'acme' });
+    const conflict = Object.assign(new Error('Unique constraint failed'), {
+      code: 'P2002',
+    });
+    mocks.workspaceUpdate.mockRejectedValueOnce(conflict);
+    await expect(
+      ensureWorkspaceSlug({ id: 'ws_1', name: 'Acme', slug: null }),
+    ).resolves.toBe('acme');
+    expect(mocks.workspaceUpdate).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('ensureUserWorkspace', () => {

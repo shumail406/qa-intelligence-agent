@@ -101,14 +101,14 @@ _Last updated: 2026-12-18 — maintained per handover rule 13._
   - Middleware: `/api/*` unauthenticated returns JSON 401; legacy flat app paths 302 to `/w/[slug]/…` or `/?next=…`; sets `qa_workspace_slug` cookie when visiting `/w/[slug]/…`.
 - **UI**: sidebar workspace switcher (multi-workspace) + platform-admin nav; settings `InvitationsPanel` (create invite, copy `/accept-invite/[token]` link, list status); new `GET /api/workspaces`; accept route returns `workspaceSlug` (lazily backfills slug if missing).
 - **Tests**: extended `workspace.test.ts`; updated `invitations-accept-route.test.ts`; new `workspace-slug.test.ts`, `workspaces-route.test.ts`, `ensure-workspace.test.ts`; e2e specs moved to `/w/[workspaceSlug]/…` via `tests/e2e/workspace.ts` (`E2E_WORKSPACE_SLUG` override).
-- **Verification**: `npm test` → **167/167 passed across 25 files**; `npx tsc --noEmit` clean; `npm run schemas:diff` passes; `npx next build` succeeds with the new route tree. Playwright auth run still pending (needs Supabase-authenticated storage state).
+- **Verification**: `npm test` → **169/169 passed across 25 files**; `npx tsc --noEmit` clean; `npm run schemas:diff` passes; `npx next build` succeeds with the new route tree; `npx playwright test` → **10/10 passed** against an ephemeral Supabase user (created/cleaned up by the auth setup/teardown), covering dashboard, settings, theme, sidebar, legacy redirect, signed-out redirect/401, unknown workspace 404, project/doc upload journey, and workspace-scoped Excel/PDF/JSON downloads.
 
 ### Pending
 
-- **Playwright auth pass** — run e2e with an authenticated Supabase storage state (and `E2E_WORKSPACE_SLUG` matching that user's workspace); add unauthenticated 401 / cross-workspace 404 checks per resource.
 - **Phase 5 — Secure upload storage.** Replace on-disk `uploads/` with Supabase Storage + signed URLs, bucket-per-workspace policy.
 - **Phase 6 — Production provisioning.** Proper Prisma migrations against postgres (never `db push` in prod), environment hardening, secrets management, CI.
 - Seed update to bootstrap an OWNER invitation for offline invite testing (still optional; UI can invite once signed in as OWNER).
+- Platform-admin pages are intentionally read-only for now; admin mutations (role changes, workspace deletion, invitation revocation) are not implemented.
 
 ### Decisions resolved
 
@@ -121,7 +121,9 @@ _Last updated: 2026-12-18 — maintained per handover rule 13._
 - `dev` and `build` scripts both regenerate the same `@prisma/client`. Whichever ran last wins at runtime. `db:validate` catches drift; a single generation per boot would eliminate the race. (Current local client is SQLite; re-run `npm run db:generate:sqlite` after `npm run build` before local dev.)
 - Unused deps `openai@^7.74.0` and `pdfjs-dist@^4.8.69` still in `package.json`. Removal queued for cleanup.
 - `Setting` NULL + unique: PostgreSQL treats NULLs as distinct in unique constraints, so two global rows for the same `key` are theoretically possible via a race. Phase 6 postgres migration will add a partial unique index `WHERE workspace_id IS NULL`.
-- Export download anchors rely on the active-workspace cookie (set by middleware on `/w/[slug]/…`); header isolation covers JS fetches, and multi-tab export races remain a minor edge case.
+- Export downloads now fetch via `workspaceFetch()` (header-scoped) and save the returned blob, so they no longer depend on the active-workspace cookie and remain isolated across multi-workspace tabs.
+- Slug assignment retries on unique-constraint races; the middleware now fails closed with `503` in production if Supabase env vars are missing (development/local bypass remains).
+- `tests/e2e/auth.setup.ts` creates a temporary Supabase user, signs in through the UI, writes storage state/workspace slug, and `global-teardown.ts` removes the Supabase user plus local workspace/upload artifacts. E2E requires `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` in `.env`/CI secrets.
 
 ### Rules for Working (enforced every phase)
 

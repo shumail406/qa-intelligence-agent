@@ -2,7 +2,7 @@
 
 Every route handler under `src/app/api/` must pass a `WorkspaceContext` check before touching data. **Status (Phase 3 complete, Phase 4 route groups in place): all route files carry a `requireWorkspace` / `requireSession` guard and workspace-ownership checks; document payload hygiene, AI-route rate limiting, and the AuditLog model + writes are in place. Phase 4 adds `GET /api/workspaces` and header/cookie slug resolution in `requireWorkspace()`.**
 
-Phase 4 additions: `GET /api/workspaces` requires a session and returns the caller's own memberships; `POST /api/invitations/accept` returns `workspaceSlug` for post-accept redirect; browser API calls attach `x-workspace-slug`, which takes precedence over the active-workspace cookie for concurrent workspace tabs.
+Phase 4 additions: `GET /api/workspaces` requires a session and returns the caller's own memberships; `POST /api/invitations/accept` returns `workspaceSlug` for post-accept redirect; browser API calls attach `x-workspace-slug`, which takes precedence over the active-workspace cookie for concurrent workspace tabs. In production, middleware fails closed with `503` when Supabase env vars are missing; development retains the local bypass.
 
 Legend for "Needed check":
 

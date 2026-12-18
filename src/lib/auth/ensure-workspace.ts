@@ -23,6 +23,7 @@ async function generateSlug(name: string): Promise<string> {
 /**
  * Return the workspace's slug, assigning a unique one if it is still null
  * (pre-Phase 4 rows or workspaces created outside the normal sync flow).
+ * Retries if a concurrent request claims the generated slug first.
  */
 export async function ensureWorkspaceSlug(workspace: {
   id: string;
@@ -30,12 +31,32 @@ export async function ensureWorkspaceSlug(workspace: {
   slug?: string | null;
 }): Promise<string> {
   if (workspace.slug) return workspace.slug;
-  const slug = await generateSlug(workspace.name);
-  await prisma.workspace.update({
-    where: { id: workspace.id },
-    data: { slug },
-  });
-  return slug;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const slug = await generateSlug(workspace.name);
+    try {
+      await prisma.workspace.update({
+        where: { id: workspace.id },
+        data: { slug },
+      });
+      return slug;
+    } catch (err) {
+      if (!isUniqueConstraintError(err)) throw err;
+      const fresh = await prisma.workspace.findUnique({
+        where: { id: workspace.id },
+        select: { slug: true },
+      });
+      if (fresh?.slug) return fresh.slug;
+    }
+  }
+  throw new Error('could not assign a unique workspace slug');
+}
+
+function isUniqueConstraintError(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    (err as { code?: string }).code === 'P2002'
+  );
 }
 
 /**

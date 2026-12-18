@@ -60,7 +60,7 @@ test('user journey: create project, upload doc, see it in the project', async ({
   await expect(page.getByRole('link', { name: projectName })).toHaveCount(0);
 });
 
-test('reports page offers Excel, PDF, JSON downloads when a project exists', async ({ page }) => {
+test('reports page downloads Excel, PDF, and JSON scoped to the workspace', async ({ page }) => {
   // Create a throwaway project so the Reports page has content
   const name = `Reports Test ${Date.now()}`;
   await page.goto(workspaceUrl('/projects'));
@@ -69,9 +69,28 @@ test('reports page offers Excel, PDF, JSON downloads when a project exists', asy
   await expect(page.getByRole('link', { name })).toBeVisible();
 
   await page.goto(workspaceUrl('/reports'));
-  await expect(page.getByRole('button', { name: /Excel/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /PDF/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /JSON/ })).toBeVisible();
+
+  const [excel] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: /Excel/ }).click(),
+  ]);
+  expect(excel.suggestedFilename()).toMatch(/\.xlsx$/);
+
+  const [pdf] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: /PDF/ }).click(),
+  ]);
+  expect(pdf.suggestedFilename()).toMatch(/\.pdf$/);
+
+  const [json] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: /JSON/ }).click(),
+  ]);
+  expect(json.suggestedFilename()).toMatch(/\.json$/);
+  const jsonPath = await json.path();
+  expect(jsonPath).toBeTruthy();
+  const body = JSON.parse(await fs.readFile(jsonPath as string, 'utf8'));
+  expect(body.project.name).toBe(name);
 
   // Cleanup
   page.once('dialog', (d) => d.accept());

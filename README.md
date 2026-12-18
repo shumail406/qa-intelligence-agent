@@ -49,5 +49,7 @@ Configure the Ollama endpoint and active model on **Settings**. You can switch t
 
 ```bash
 npm test            # Vitest unit tests
-npm run test:e2e    # Playwright e2e (starts the app)
+npm run test:e2e    # Playwright e2e (starts the app; needs Supabase env vars)
 ```
+
+Authenticated e2e runs create an ephemeral Supabase user with `SUPABASE_SERVICE_ROLE_KEY`, sign in through `/sign-in`, and clean up the user plus local workspace/upload artifacts afterward. Build first (`npx next build`) and set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` in `.env` or CI secrets.

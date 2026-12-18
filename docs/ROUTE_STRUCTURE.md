@@ -81,3 +81,5 @@ Trade-off accepted: existing bookmarks break once. Mitigation: keep `/projects/[
 - Legacy flat URLs (`/projects`, `/documents`, …) 302-redirect in middleware to `/w/[cookieSlug]/…`, or to `/?next=…` so the root resolver can pick the default workspace while preserving the target path.
 - Browser API calls send `x-workspace-slug` via `workspaceFetch()`; `requireWorkspace()` resolves explicit `workspaceId` → header slug → active-workspace cookie → single-membership fallback.
 - Sidebar has a multi-workspace switcher (from `GET /api/workspaces`) and a Platform-admin section; settings includes an invitations panel; `/accept-invite/[token]` accepts and redirects into the joined workspace.
+- Report exports are fetched through `workspaceFetch()` and downloaded as blobs, so they stay isolated per tab/workspace.
+- Playwright runs against an ephemeral Supabase user created/cleaned up by `tests/e2e/auth.setup.ts` / `global-teardown.ts`; set `E2E_WORKSPACE_SLUG` to skip the generated workspace lookup.
