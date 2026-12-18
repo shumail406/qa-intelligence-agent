@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { prisma } from '@/lib/db';
+import { requirePageWorkspace } from '@/lib/auth/page-workspace';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { AnalyzeRequirementsButton } from './analyze-button';
@@ -9,6 +10,7 @@ import { formatBytes } from '@/lib/utils';
 export const dynamic = 'force-dynamic';
 
 export default async function DocumentPage({ params }: { params: { id: string } }) {
+  const ctx = await requirePageWorkspace();
   const doc = await prisma.document.findUnique({
     where: { id: params.id },
     include: {
@@ -16,7 +18,7 @@ export default async function DocumentPage({ params }: { params: { id: string } 
       requirements: { orderBy: { refCode: 'asc' } },
     },
   });
-  if (!doc) notFound();
+  if (!doc || doc.project.workspaceId !== ctx.workspaceId) notFound();
 
   return (
     <div className="space-y-6">

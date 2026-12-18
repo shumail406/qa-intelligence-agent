@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import {
   Activity,
   BarChart3,
@@ -12,6 +13,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { prisma } from '@/lib/db';
+import { requirePageWorkspace } from '@/lib/auth/page-workspace';
 import { buildProjectSummary } from '@/lib/reports/summary';
 import {
   Card,
@@ -34,11 +36,16 @@ export default async function ReportsPage({
 }: {
   searchParams: { projectId?: string };
 }) {
+  const ctx = await requirePageWorkspace();
   const projects = await prisma.project.findMany({
+    where: { workspaceId: ctx.workspaceId },
     orderBy: { updatedAt: 'desc' },
     select: { id: true, name: true },
   });
 
+  if (searchParams.projectId && !projects.some((p) => p.id === searchParams.projectId)) {
+    notFound();
+  }
   const projectId = searchParams.projectId ?? projects[0]?.id;
   const summary = projectId ? await buildProjectSummary(projectId) : null;
 

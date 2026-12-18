@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { prisma, WorkspaceAuthorizationError } from '@/lib/db';
-import { requireWorkspace } from '@/lib/auth/workspace';
+import { prisma } from '@/lib/db';
+import { requireWorkspace, assertWorkspaceAdmin } from '@/lib/auth/workspace';
 import { authErrorResponse } from '@/lib/auth/route-helpers';
 import {
   generateInvitationToken,
   invitationExpiry,
 } from '@/lib/auth/invitations';
+import { recordAudit } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,15 +16,6 @@ const createSchema = z.object({
   role: z.enum(['ADMIN', 'MEMBER']).default('MEMBER'),
   workspaceId: z.string().min(1).optional(),
 });
-
-function assertCanManageInvites(ctx: {
-  role: string;
-  platformRole: string;
-}): void {
-  if (ctx.platformRole === 'PLATFORM_ADMIN') return;
-  if (ctx.role === 'OWNER' || ctx.role === 'ADMIN') return;
-  throw new WorkspaceAuthorizationError();
-}
 
 export async function POST(req: NextRequest) {
   try {
@@ -36,7 +28,7 @@ export async function POST(req: NextRequest) {
       );
     }
     const ctx = await requireWorkspace(parsed.data.workspaceId);
-    assertCanManageInvites(ctx);
+    assertWorkspaceAdmin(ctx);
 
     const invitation = await prisma.invitation.create({
       data: {
@@ -57,6 +49,11 @@ export async function POST(req: NextRequest) {
         expiresAt: true,
         createdAt: true,
       },
+    });
+
+    await recordAudit(ctx, 'invitation.create', 'invitation', invitation.id, {
+      email: invitation.email,
+      role: invitation.role,
     });
 
     return NextResponse.json({ invitation }, { status: 201 });
@@ -84,7 +81,7 @@ export async function GET(req: NextRequest) {
       );
     }
     const ctx = await requireWorkspace(parsed.data.workspaceId);
-    assertCanManageInvites(ctx);
+    assertWorkspaceAdmin(ctx);
 
     const where = parsed.data.status
       ? { workspaceId: ctx.workspaceId, status: parsed.data.status }

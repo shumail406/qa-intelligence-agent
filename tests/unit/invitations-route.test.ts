@@ -32,6 +32,7 @@ vi.mock('@/lib/db', async () => {
   return {
     ...actual,
     prisma: {
+      auditLog: { create: vi.fn() },
       invitation: {
         create: mocks.invitationCreate,
         findMany: mocks.invitationFindMany,

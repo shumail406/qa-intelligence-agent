@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { prisma } from '@/lib/db';
+import { requirePageWorkspace } from '@/lib/auth/page-workspace';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { RequirementActions } from './requirement-actions';
@@ -8,6 +9,7 @@ import { RequirementActions } from './requirement-actions';
 export const dynamic = 'force-dynamic';
 
 export default async function RequirementDetail({ params }: { params: { id: string } }) {
+  const ctx = await requirePageWorkspace();
   const req = await prisma.requirement.findUnique({
     where: { id: params.id },
     include: {
@@ -18,7 +20,7 @@ export default async function RequirementDetail({ params }: { params: { id: stri
       risks: { orderBy: { severity: 'asc' } },
     },
   });
-  if (!req) notFound();
+  if (!req || req.project.workspaceId !== ctx.workspaceId) notFound();
 
   const clarity = req.clarityNotes ? JSON.parse(req.clarityNotes) : null;
 

@@ -4,6 +4,7 @@ import { prisma } from '@/lib/db';
 import { requireSession } from '@/lib/auth/session';
 import { authErrorResponse } from '@/lib/auth/route-helpers';
 import { isExpired } from '@/lib/auth/invitations';
+import { recordAudit } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 
@@ -73,6 +74,13 @@ export async function POST(req: NextRequest) {
         data: { status: 'ACCEPTED', acceptedAt: new Date() },
       }),
     ]);
+
+    await recordAudit(
+      { workspaceId: invitation.workspaceId, userId: session.userId },
+      'invitation.accept',
+      'invitation',
+      invitation.id,
+    );
 
     return NextResponse.json({ workspaceId: invitation.workspaceId });
   } catch (err) {

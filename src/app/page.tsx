@@ -22,12 +22,13 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { prisma } from '@/lib/db';
 import { getSession } from '@/lib/auth/session';
+import { requirePageWorkspace } from '@/lib/auth/page-workspace';
 
 export const dynamic = 'force-dynamic';
 
 type Accent = 'indigo' | 'sky' | 'amber' | 'emerald' | 'rose' | 'violet';
 
-async function getDashboardData() {
+async function getDashboardData(workspaceId: string) {
   const [
     projects,
     documents,
@@ -37,13 +38,18 @@ async function getDashboardData() {
     coveredRequirements,
     recentProjects,
   ] = await Promise.all([
-    prisma.project.count(),
-    prisma.document.count(),
-    prisma.requirement.count(),
-    prisma.testCase.count(),
-    prisma.riskItem.count(),
-    prisma.requirement.count({ where: { testCases: { some: {} } } }),
+    prisma.project.count({ where: { workspaceId } }),
+    prisma.document.count({ where: { project: { workspaceId } } }),
+    prisma.requirement.count({ where: { project: { workspaceId } } }),
+    prisma.testCase.count({ where: { project: { workspaceId } } }),
+    prisma.riskItem.count({
+      where: { requirement: { project: { workspaceId } } },
+    }),
+    prisma.requirement.count({
+      where: { project: { workspaceId }, testCases: { some: {} } },
+    }),
     prisma.project.findMany({
+      where: { workspaceId },
       orderBy: { updatedAt: 'desc' },
       take: 4,
       include: {
@@ -78,8 +84,9 @@ function firstName(name: string): string {
 }
 
 export default async function Home() {
+  const ctx = await requirePageWorkspace();
   const [{ counts, coverage, recentProjects }, session] = await Promise.all([
-    getDashboardData(),
+    getDashboardData(ctx.workspaceId),
     getSession(),
   ]);
   const greeting = session?.name

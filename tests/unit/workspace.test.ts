@@ -41,7 +41,7 @@ vi.mock('@/lib/db', async () => {
   };
 });
 
-import { requireWorkspace } from '@/lib/auth/workspace';
+import { requireWorkspace, assertWorkspaceAdmin } from '@/lib/auth/workspace';
 import { WorkspaceAuthorizationError } from '@/lib/db';
 
 describe('requireWorkspace', () => {
@@ -106,5 +106,41 @@ describe('requireWorkspace', () => {
       { workspaceId: 'ws_b', role: 'MEMBER' },
     ]);
     await expect(requireWorkspace()).rejects.toMatchObject({ status: 400 });
+  });
+});
+
+describe('assertWorkspaceAdmin', () => {
+  function ctx(overrides: {
+    role?: 'OWNER' | 'ADMIN' | 'MEMBER';
+    platformRole?: 'USER' | 'PLATFORM_ADMIN';
+  } = {}) {
+    return {
+      workspaceId: 'ws_1',
+      userId: 'u_1',
+      role: overrides.role ?? 'MEMBER',
+      platformRole: overrides.platformRole ?? 'USER',
+    } as const;
+  }
+
+  it('allows an OWNER', () => {
+    expect(() => assertWorkspaceAdmin(ctx({ role: 'OWNER' }))).not.toThrow();
+  });
+
+  it('allows an ADMIN', () => {
+    expect(() => assertWorkspaceAdmin(ctx({ role: 'ADMIN' }))).not.toThrow();
+  });
+
+  it('allows a PLATFORM_ADMIN even when workspace role is MEMBER', () => {
+    expect(() =>
+      assertWorkspaceAdmin(
+        ctx({ role: 'MEMBER', platformRole: 'PLATFORM_ADMIN' }),
+      ),
+    ).not.toThrow();
+  });
+
+  it('throws 403 for a plain MEMBER', () => {
+    expect(() => assertWorkspaceAdmin(ctx({ role: 'MEMBER' }))).toThrowError(
+      expect.objectContaining({ status: 403 }),
+    );
   });
 });

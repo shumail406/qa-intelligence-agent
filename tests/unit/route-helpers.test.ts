@@ -17,6 +17,7 @@ import { authErrorResponse } from '@/lib/auth/route-helpers';
 import { AuthenticationError } from '@/lib/auth/session';
 import { WorkspaceAuthorizationError } from '@/lib/db';
 import { SupabaseConfigError } from '@/lib/auth/supabase-server';
+import { RateLimitError } from '@/lib/rate-limit';
 
 describe('authErrorResponse', () => {
   it('returns 401 for AuthenticationError', async () => {
@@ -39,6 +40,21 @@ describe('authErrorResponse', () => {
     );
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: 'workspace must be specified' });
+  });
+
+  it('returns 404 "not found" for a 404 WorkspaceAuthorizationError', async () => {
+    const res = authErrorResponse(new WorkspaceAuthorizationError('not found', 404));
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: 'not found' });
+  });
+
+  it('returns 429 with Retry-After for a rate limit error', async () => {
+    const res = authErrorResponse(new RateLimitError(25_000));
+    expect(res.status).toBe(429);
+    expect(res.headers.get('Retry-After')).toBe('25');
+    expect(await res.json()).toEqual({
+      error: 'too many AI requests; retry in 25s',
+    });
   });
 
   it('returns 503 for a Supabase configuration error', async () => {

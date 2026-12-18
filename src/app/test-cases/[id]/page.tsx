@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { prisma } from '@/lib/db';
+import { requirePageWorkspace } from '@/lib/auth/page-workspace';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { ReviewTestCaseButton } from './review-button';
@@ -8,6 +9,7 @@ import { ReviewTestCaseButton } from './review-button';
 export const dynamic = 'force-dynamic';
 
 export default async function TestCasePage({ params }: { params: { id: string } }) {
+  const ctx = await requirePageWorkspace();
   const tc = await prisma.testCase.findUnique({
     where: { id: params.id },
     include: {
@@ -15,7 +17,7 @@ export default async function TestCasePage({ params }: { params: { id: string } 
       requirement: true,
     },
   });
-  if (!tc) notFound();
+  if (!tc || tc.project.workspaceId !== ctx.workspaceId) notFound();
 
   const steps = JSON.parse(tc.stepsJson) as string[];
   const review = tc.reviewNotes ? JSON.parse(tc.reviewNotes) : null;

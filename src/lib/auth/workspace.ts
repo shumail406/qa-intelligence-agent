@@ -8,6 +8,16 @@ import {
 import { requireSession } from './session';
 
 /**
+ * Throw WorkspaceAuthorizationError(403) when the caller is not an
+ * OWNER or ADMIN of the active workspace. Platform Admins bypass.
+ */
+export function assertWorkspaceAdmin(ctx: WorkspaceContext): void {
+  if (ctx.platformRole === 'PLATFORM_ADMIN') return;
+  if (ctx.role === 'OWNER' || ctx.role === 'ADMIN') return;
+  throw new WorkspaceAuthorizationError();
+}
+
+/**
  * Resolve the active workspace context for a server-side request.
  *
  * - `workspaceId` passed explicitly → require the caller is a member (or a
